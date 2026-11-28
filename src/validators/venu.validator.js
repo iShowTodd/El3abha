@@ -2,7 +2,6 @@ const { body, param } = require("express-validator");
 
 const validate = require("../middlewares/validateErrors.middleware");
 
-// Keep these in sync with the enums in schema.prisma
 const SPORT_CATEGORIES = [
   "football",
   "padel",
@@ -117,7 +116,6 @@ const contactPhone = body("contactPhone")
   .isMobilePhone("ar-EG")
   .withMessage("Contact phone must be a valid Egyptian mobile number");
 
-// form-data sends one selected facility as a string, so wrap it in an array
 const facilities = [
   body("facilities")
     .optional()
@@ -129,14 +127,12 @@ const facilities = [
     .withMessage(`Each facility must be one of: ${FACILITIES.join(", ")}`),
 ];
 
-// Closing may be earlier than opening (e.g. 12:00 to 03:00 next day)
 const openingTime = time("openingTime", "Opening time");
 const closingTime = time("closingTime", "Closing time")
   .bail()
   .custom((value, { req }) => value !== (req.body.openingTime || "12:00"))
   .withMessage("Closing time must differ from opening time");
 
-// Must run after multer so that req.file exists
 const image = body("image")
   .custom((_, { req }) => Boolean(req.file))
   .withMessage("A venue photo is required");

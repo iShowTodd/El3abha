@@ -31,16 +31,15 @@ router.get("/admin/all", protect, allowedTo("ADMIN"), getAllVenuesAdmin);
 
 router.get("/:id", venueIdValidator, getVenue);
 
+router.use(protect);
+
 router.post(
   "/",
-  protect,
   allowedTo("OWNER"),
   upload.single("image"),
   createVenueValidator,
   createVenue,
 );
-
-router.use(protect);
 
 router.patch(
   "/:id/pause",
