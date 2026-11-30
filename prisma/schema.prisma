@@ -20,7 +20,8 @@ model User {
     passwordResetExpires  DateTime?
     passwordResetVerified Boolean   @default(false)
 
-    venues Venue[]
+    venues   Venue[]
+    bookings Booking[]
 
     @@index([passwordResetCode])
     @@index([passwordResetToken])
@@ -54,6 +55,7 @@ model Venue {
 
     photos     VenuePhoto[]
     facilities Facility[]   @default([])
+    bookings   Booking[]
 
     openingTime String @default("12:00")
     closingTime String @default("03:00")
@@ -117,4 +119,41 @@ enum VenueStatus {
     pending
     approved
     rejected
+}
+
+model Booking {
+    id Int @id @default(autoincrement())
+
+    playerId Int
+    player   User  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+    venueId  Int
+    venue    Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+    date      DateTime @db.Date
+    startTime String
+    endTime   String
+
+    totalPrice  Int
+    depositPaid Int
+    remaining   Int
+
+    notes           String?
+    receiptUrl      String
+    receiptPublicId String
+
+    status          BookingStatus @default(pending)
+    rejectionReason String?
+
+    createdAt DateTime @default(now())
+
+    @@unique([venueId, date, startTime])
+    @@index([playerId])
+    @@index([venueId, date])
+}
+
+enum BookingStatus {
+    pending
+    confirmed
+    rejected
+    cancelled
 }

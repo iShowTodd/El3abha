@@ -318,12 +318,6 @@ id, venueId, URL/storage key, display order; at least one active photo for publi
 | `SportCategory` |
 id, name, description/rules as confirmed by form, active state; unique normalized name |
 
-| `SlotTemplate` |
-id, venueId, weekday, start/end local time, optional price override, active state; no overlap within venue/day |
-
-| `BlockedSlot` |
-id, venueId, date, optional slot/time range, reason; cannot overlap active booking |
-
 | `Booking` |
 id, public reference, playerId, venueId, slotId, date/start/end snapshots, venueFee, serviceFee, totalAmount, currency, recipient/name snapshots, state, holdExpiresAt, receipt URL/hash, submittedAt, reviewerId, decision/reason, cancelledBy, timestamps |
 
@@ -332,9 +326,6 @@ id, venueId, playerId, rating, comment, createdAt, deletedAt; read for Stadium D
 
 | `Favorite` |
 playerId, venueId, createdAt; unique `(playerId, venueId)` |
-
-| `Notification` |
-id, userId, type, message, related entity, isRead, createdAt |
 
 | `PlatformSetting` |
 key, validated value, updatedBy, updatedAt; fee/policy and notification settings |
@@ -348,19 +339,7 @@ ownerId, provider/display fields confirmed by design, protected account referenc
 | `Transaction` |
 booking/owner reference, amount components, review/confirmation state, timestamps; represents recorded booking activity, not gateway settlement |
 
-| `AuditLog` |
-actorId, action, entity type/id, metadata, createdAt; append-only |
-
 Database guarantees: unique email; unique favorite per Player/Venue; unique public booking reference; partial unique index for active venue slot/date; foreign keys; and appropriate indexes for venue filters, booking history, owner booking lists, and notifications. Use transactions and conditional updates for state changes.
-
-## 8. Notifications, Real-Time, and Auditing
-
-- Persist a notification before attempting Socket.io delivery. REST remains the fallback if the client is offline.
-- Authenticate the Socket.io handshake; join `user:{userId}` only after verification. Join `venue:{venueId}` only after checking the client may view that venue’s availability.
-- Required events: `notification:new` to the user; `booking:updated` to the Player and venue Owner; `availability:changed` to authorized viewers of that venue.
-- Emit availability changes after a booking is created, cancelled, confirmed, rejected, or expired, and after a block/schedule update.
-- Audit Admin approval/rejection, owner-verification decisions, Admin booking actions, Owner booking decisions, account activation changes, and platform-setting changes. Do not log secrets or raw receipt contents.
-- Notification types should cover venue approval/rejection, booking created, receipt submitted, booking confirmed/rejected/cancelled/expired, and relevant reminders. Avoid sending duplicate notifications for retried state updates.
 
 ## 9. Security, Upload, and Reliability Requirements
 

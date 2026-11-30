@@ -21,7 +21,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'6042681c5ba98b476f67e1eaaa3860ea739baa42f3ba8973bb5f67b7823b4a33'>;
+  StorageHashBase<'06450fc23aa6305ac5df4ed4ff8ca591083a468356c4dec1277733dcf62e1414'>;
 export type ExecutionHash =
   ExecutionHashBase<'2a833ca6fa1eb3f5e98dfebffed0f98c8eb21b2c62cfa5d856b094f7af80f8f1'>;
 export type ProfileHash =
@@ -237,6 +237,23 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 
 export type FieldOutputTypes = {
   readonly public: {
+    readonly Booking: {
+      readonly createdAt: TimestampString<3>;
+      readonly date: CodecTypes['pg/date-string@1']['output'];
+      readonly depositPaid: CodecTypes['pg/int4@1']['output'];
+      readonly endTime: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly notes: CodecTypes['pg/text@1']['output'] | null;
+      readonly playerId: CodecTypes['pg/int4@1']['output'];
+      readonly receiptPublicId: CodecTypes['pg/text@1']['output'];
+      readonly receiptUrl: CodecTypes['pg/text@1']['output'];
+      readonly rejectionReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly remaining: CodecTypes['pg/int4@1']['output'];
+      readonly startTime: CodecTypes['pg/text@1']['output'];
+      readonly status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+      readonly totalPrice: CodecTypes['pg/int4@1']['output'];
+      readonly venueId: CodecTypes['pg/int4@1']['output'];
+    };
     readonly User: {
       readonly createdAt: TimestampString<3>;
       readonly email: CodecTypes['pg/text@1']['output'];
@@ -290,6 +307,23 @@ export type FieldOutputTypes = {
 };
 export type FieldInputTypes = {
   readonly public: {
+    readonly Booking: {
+      readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
+      readonly date: CodecTypes['pg/date-string@1']['input'];
+      readonly depositPaid: CodecTypes['pg/int4@1']['input'];
+      readonly endTime: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly notes: CodecTypes['pg/text@1']['input'] | null;
+      readonly playerId: CodecTypes['pg/int4@1']['input'];
+      readonly receiptPublicId: CodecTypes['pg/text@1']['input'];
+      readonly receiptUrl: CodecTypes['pg/text@1']['input'];
+      readonly rejectionReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly remaining: CodecTypes['pg/int4@1']['input'];
+      readonly startTime: CodecTypes['pg/text@1']['input'];
+      readonly status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+      readonly totalPrice: CodecTypes['pg/int4@1']['input'];
+      readonly venueId: CodecTypes['pg/int4@1']['input'];
+    };
     readonly User: {
       readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
       readonly email: CodecTypes['pg/text@1']['input'];
@@ -343,6 +377,23 @@ export type FieldInputTypes = {
 };
 export type StorageColumnTypes = {
   readonly public: {
+    readonly Booking: {
+      readonly createdAt: TimestampString<3>;
+      readonly date: CodecTypes['pg/date-string@1']['output'];
+      readonly depositPaid: CodecTypes['pg/int4@1']['output'];
+      readonly endTime: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly notes: CodecTypes['pg/text@1']['output'] | null;
+      readonly playerId: CodecTypes['pg/int4@1']['output'];
+      readonly receiptPublicId: CodecTypes['pg/text@1']['output'];
+      readonly receiptUrl: CodecTypes['pg/text@1']['output'];
+      readonly rejectionReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly remaining: CodecTypes['pg/int4@1']['output'];
+      readonly startTime: CodecTypes['pg/text@1']['output'];
+      readonly status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+      readonly totalPrice: CodecTypes['pg/int4@1']['output'];
+      readonly venueId: CodecTypes['pg/int4@1']['output'];
+    };
     readonly User: {
       readonly createdAt: TimestampString<3>;
       readonly email: CodecTypes['pg/text@1']['output'];
@@ -396,6 +447,23 @@ export type StorageColumnTypes = {
 };
 export type StorageColumnInputTypes = {
   readonly public: {
+    readonly Booking: {
+      readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
+      readonly date: CodecTypes['pg/date-string@1']['input'];
+      readonly depositPaid: CodecTypes['pg/int4@1']['input'];
+      readonly endTime: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly notes: CodecTypes['pg/text@1']['input'] | null;
+      readonly playerId: CodecTypes['pg/int4@1']['input'];
+      readonly receiptPublicId: CodecTypes['pg/text@1']['input'];
+      readonly receiptUrl: CodecTypes['pg/text@1']['input'];
+      readonly rejectionReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly remaining: CodecTypes['pg/int4@1']['input'];
+      readonly startTime: CodecTypes['pg/text@1']['input'];
+      readonly status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+      readonly totalPrice: CodecTypes['pg/int4@1']['input'];
+      readonly venueId: CodecTypes['pg/int4@1']['input'];
+    };
     readonly User: {
       readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
       readonly email: CodecTypes['pg/text@1']['input'];
@@ -449,6 +517,26 @@ export type StorageColumnInputTypes = {
 };
 
 export namespace Models {
+  export type public_Booking = {
+    createdAt: TimestampString<3>;
+    date: CodecTypes['pg/date-string@1']['output'];
+    depositPaid: CodecTypes['pg/int4@1']['output'];
+    endTime: CodecTypes['pg/text@1']['output'];
+    id: CodecTypes['pg/int4@1']['output'];
+    notes: CodecTypes['pg/text@1']['output'] | null;
+    playerId: CodecTypes['pg/int4@1']['output'];
+    receiptPublicId: CodecTypes['pg/text@1']['output'];
+    receiptUrl: CodecTypes['pg/text@1']['output'];
+    rejectionReason: CodecTypes['pg/text@1']['output'] | null;
+    remaining: CodecTypes['pg/int4@1']['output'];
+    startTime: CodecTypes['pg/text@1']['output'];
+    status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+    totalPrice: CodecTypes['pg/int4@1']['output'];
+    venueId: CodecTypes['pg/int4@1']['output'];
+    player: public_User;
+    venue: public_Venue;
+    readonly [RelationKeys]?: 'player' | 'venue';
+  };
   export type public_User = {
     createdAt: TimestampString<3>;
     email: CodecTypes['pg/text@1']['output'];
@@ -462,8 +550,9 @@ export namespace Models {
     passwordResetVerified: CodecTypes['pg/bool@1']['output'];
     phone: CodecTypes['pg/text@1']['output'];
     role: 'PLAYER' | 'OWNER' | 'ADMIN';
+    bookings: public_Booking[];
     venues: public_Venue[];
-    readonly [RelationKeys]?: 'venues';
+    readonly [RelationKeys]?: 'bookings' | 'venues';
   };
   export type public_Venue = {
     bookingDuration: CodecTypes['pg/int4@1']['output'];
@@ -491,9 +580,10 @@ export namespace Models {
     streetAddress: CodecTypes['pg/text@1']['output'];
     surface: 'artificial_turf' | 'natural_grass' | 'indoor' | 'concrete';
     updatedAt: TimestampString<3>;
+    bookings: public_Booking[];
     owner: public_User;
     photos: public_VenuePhoto[];
-    readonly [RelationKeys]?: 'owner' | 'photos';
+    readonly [RelationKeys]?: 'bookings' | 'owner' | 'photos';
   };
   export type public_VenuePhoto = {
     id: CodecTypes['pg/int4@1']['output'];
@@ -507,6 +597,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    Booking: Models.public_Booking;
     User: Models.public_User;
     Venue: Models.public_Venue;
     VenuePhoto: Models.public_VenuePhoto;
@@ -531,6 +622,156 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly Booking: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly date: {
+                  readonly dataType: 'pg/date';
+                  readonly codecId: 'pg/date-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly depositPaid: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly endTime: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly playerId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly receiptPublicId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly receiptUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly rejectionReason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly remaining: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly startTime: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/enum@1', 'pending'>;
+                  };
+                  readonly typeParams: { readonly typeName: 'BookingStatus' };
+                  readonly many: false;
+                };
+                readonly totalPrice: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly venueId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'Booking_playerId_idx';
+                  readonly columns: readonly ['playerId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Booking_venueId_date_idx';
+                  readonly columns: readonly ['venueId', 'date'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Booking_venueId_date_startTime_key';
+                  readonly columns: readonly ['venueId', 'date', 'startTime'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Booking';
+                    readonly columns: readonly ['playerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Booking';
+                    readonly columns: readonly ['venueId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Venue';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly User: {
               columns: {
                 readonly createdAt: {
@@ -916,6 +1157,10 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly BookingStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['pending', 'confirmed', 'rejected', 'cancelled'];
+            };
             readonly Facility: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -971,6 +1216,7 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly Booking: { readonly namespace: 'public' & NamespaceId; readonly model: 'Booking' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
     readonly Venue: { readonly namespace: 'public' & NamespaceId; readonly model: 'Venue' };
     readonly VenuePhoto: {
@@ -982,6 +1228,122 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly Booking: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly date: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
+              };
+              readonly depositPaid: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly endTime: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly playerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly receiptPublicId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly receiptUrl: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly rejectionReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly remaining: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly startTime: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'BookingStatus' };
+                };
+              };
+              readonly totalPrice: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly venueId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly player: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['playerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly venue: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Venue';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['venueId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Booking';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly date: { readonly column: 'date' };
+                readonly depositPaid: { readonly column: 'depositPaid' };
+                readonly endTime: { readonly column: 'endTime' };
+                readonly id: { readonly column: 'id' };
+                readonly notes: { readonly column: 'notes' };
+                readonly playerId: { readonly column: 'playerId' };
+                readonly receiptPublicId: { readonly column: 'receiptPublicId' };
+                readonly receiptUrl: { readonly column: 'receiptUrl' };
+                readonly rejectionReason: { readonly column: 'rejectionReason' };
+                readonly remaining: { readonly column: 'remaining' };
+                readonly startTime: { readonly column: 'startTime' };
+                readonly status: { readonly column: 'status' };
+                readonly totalPrice: { readonly column: 'totalPrice' };
+                readonly venueId: { readonly column: 'venueId' };
+              };
+            };
+          };
           readonly User: {
             readonly fields: {
               readonly createdAt: {
@@ -1046,6 +1408,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly bookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Booking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['playerId'];
+                };
+              };
               readonly venues: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1202,6 +1575,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly bookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Booking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['venueId'];
+                };
+              };
               readonly owner: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
