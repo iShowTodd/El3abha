@@ -7,6 +7,8 @@ const notFound = require("./middlewares/notFound.middleware");
 const errorHandler = require("./middlewares/errorHandler.middleware");
 const authRouter = require("./routes/auth.route");
 const venueRoutes = require("./routes/venue.route");
+const bookingRoutes = require("./routes/booking.route");
+const userRoutes = require("./routes/user.route");
 
 const app = express();
 
@@ -35,6 +37,8 @@ app.get("/api/v1/health", (req, res) => res.status(200).send("Home"));
 
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/venues", venueRoutes);
+app.use("/api/v1/bookings", bookingRoutes);
+app.use("/api/v1/users", userRoutes);
 
 app.use(notFound);
 
