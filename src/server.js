@@ -1,5 +1,3 @@
-require("dotenv").config();
-
 const app = require("./app");
 const db = require("./prismaClient");
 
@@ -25,4 +23,3 @@ async function startServer() {
 }
 
 startServer();
-
