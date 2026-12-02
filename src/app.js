@@ -23,6 +23,8 @@ const allowedOrigins = [
   "https://el3abha.apidog.io",
   "http://localhost:3000",
   "http://localhost:5000",
+  "https://el3abha.onrender.com/",
+  "http://el3abha.onrender.com/",
 ];
 
 const corsOptions = {
