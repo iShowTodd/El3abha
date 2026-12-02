@@ -1,5 +1,5 @@
 const db = require("../prismaClient");
-const AppError = require("../utils/AppError");
+const AppError = require("../utils/apperr");
 
 const jwt = require("jsonwebtoken");
 

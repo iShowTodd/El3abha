@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const { protect, allowedTo } = require("../middlewares/auth.middleware");
 const upload = require("../middlewares/upload.middleware");
-const AppError = require("../utils/AppError");
+const AppError = require("../utils/apperr");
 const {
   createBlockedSlot,
   createSlot,

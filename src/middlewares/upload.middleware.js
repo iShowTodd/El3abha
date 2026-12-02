@@ -1,6 +1,6 @@
 const multer = require("multer");
 
-const AppError = require("../utils/AppError");
+const AppError = require("../utils/apperr");
 
 const storage = multer.memoryStorage();
 

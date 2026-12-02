@@ -1,4 +1,4 @@
-const AppError = require("../utils/AppError");
+const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
 const db = require("../prismaClient");
 

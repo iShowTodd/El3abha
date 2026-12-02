@@ -1,4 +1,4 @@
-const AppError = require("../utils/AppError");
+const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
 const db = require("../prismaClient");
 const {
@@ -7,11 +7,7 @@ const {
   inDateRange,
   normalizeText,
 } = require("../utils/adminApi");
-const {
-  pageItems,
-  pagination,
-  sortItems,
-} = require("../utils/ownerApi");
+const { pageItems, pagination, sortItems } = require("../utils/ownerApi");
 
 const Category = db.orm.public.SportCategoryRecord;
 const Complaint = db.orm.public.Complaint;
@@ -264,11 +260,7 @@ exports.getComplaint = async (req, res, next) => {
       id: Number(req.params.id),
     }).first();
     if (!complaint) return next(new AppError("Complaint not found", 404));
-    return sendSuccess(
-      res,
-      { data: { complaint } },
-      "complaint retrieved",
-    );
+    return sendSuccess(res, { data: { complaint } }, "complaint retrieved");
   } catch (error) {
     return next(error);
   }
@@ -282,7 +274,11 @@ exports.resolveComplaint = async (req, res, next) => {
     if (!current) return next(new AppError("Complaint not found", 404));
     if (current.status === "resolved") {
       return next(
-        new AppError("Complaint is already resolved", 409, "INVALID_STATE_TRANSITION"),
+        new AppError(
+          "Complaint is already resolved",
+          409,
+          "INVALID_STATE_TRANSITION",
+        ),
       );
     }
     const updated = await db.transaction(async (tx) => {
@@ -310,7 +306,11 @@ exports.resolveComplaint = async (req, res, next) => {
     });
     if (!updated) {
       return next(
-        new AppError("Complaint state changed; retry", 409, "INVALID_STATE_TRANSITION"),
+        new AppError(
+          "Complaint state changed; retry",
+          409,
+          "INVALID_STATE_TRANSITION",
+        ),
       );
     }
     return sendSuccess(
@@ -355,7 +355,10 @@ exports.updateSettings = async (req, res, next) => {
       const normalized = normalizeServiceFee(value);
       if (normalized === null) {
         return next(
-          new AppError("serviceFee must be a non-negative decimal with up to 2 decimal places", 400),
+          new AppError(
+            "serviceFee must be a non-negative decimal with up to 2 decimal places",
+            400,
+          ),
         );
       }
       updates[key] = normalized;
