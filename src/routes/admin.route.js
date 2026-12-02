@@ -1,10 +1,10 @@
 const { Router } = require("express");
 const { protect, allowedTo } = require("../middlewares/auth.middleware");
-const users = require("../controllers/adminUsers.controller");
+const users = require("../controllers/adminUser.controller");
 const venues = require("../controllers/adminVenue.controller");
 const bookings = require("../controllers/adminBooking.controller");
-const operations = require("../controllers/adminOperations.controller");
-const reports = require("../controllers/adminReports.controller");
+const operations = require("../controllers/adminOperation.controller");
+const reports = require("../controllers/adminReport.controller");
 const validate = require("../validators/admin.validator");
 
 const router = Router();
