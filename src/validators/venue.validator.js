@@ -52,7 +52,6 @@ const enumField = (field, label, values) =>
     .isIn(values)
     .withMessage(`${label} must be one of: ${values.join(", ")}`);
 
-// Treats "" (an empty form-data field) as not sent, so the DB default applies
 const optionalField = (field) =>
   body(field)
     .customSanitizer((value) => (value === "" ? undefined : value))
