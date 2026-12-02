@@ -16,6 +16,8 @@ const app = express();
 
 app.use(helmet());
 
+app.set("trust proxy", 3);
+
 const allowedOrigins = [
   "https://el3abha.apidog.io",
   "http://localhost:3000",
