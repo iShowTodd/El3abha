@@ -259,3 +259,25 @@ exports.changePassword = async (req, res, next) => {
     200,
   );
 };
+
+exports.deleteMe = async (req, res, next) => {
+  const { currentPassword } = req.body;
+
+  if (!currentPassword) {
+    return next(new AppError("Please provide your current password", 400));
+  }
+
+  const user = await User.whereUnique({ id: req.user.id }).first();
+  if (!user) {
+    return next(new AppError("User not found", 404));
+  }
+
+  const isMatch = await bcrypt.compare(currentPassword, user.password);
+  if (!isMatch) {
+    return next(new AppError("Current password is incorrect", 401));
+  }
+
+  await User.whereUnique({ id: user.id }).delete();
+
+  return res.status(204).send();
+};

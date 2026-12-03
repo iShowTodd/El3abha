@@ -240,5 +240,5 @@ exports.rejectVenue = async (req, res, next) => {
     return next(new AppError("No venue found with that ID", 404));
   }
 
-  return sendSuccess(res, { data: { venue } }, "Venue rejected", 200);
+  return sendSuccess(res, null, "Venue rejected", 200);
 };
