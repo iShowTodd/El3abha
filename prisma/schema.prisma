@@ -21,10 +21,11 @@ model User {
     passwordResetVerified Boolean   @default(false)
 
     profilePicture String?
-    photo           String?
+    photo          String?
 
     venues   Venue[]
-    bookings Booking[]
+    bookings  Booking[]
+    favorites Favorite[]
 
     @@index([passwordResetCode])
     @@index([passwordResetToken])
@@ -56,9 +57,12 @@ model Venue {
     latitude      Float?
     longitude     Float?
 
+    instapayAddress String?
+
     photos     VenuePhoto[]
     facilities Facility[]   @default([])
     bookings   Booking[]
+    favorites  Favorite[]
 
     openingTime String @default("12:00")
     closingTime String @default("03:00")
@@ -140,7 +144,11 @@ model Booking {
     depositPaid Int
     remaining   Int
 
-    notes           String?
+    contactName  String
+    contactPhone String
+    contactEmail String
+    notes        String?
+
     receiptUrl      String
     receiptPublicId String
 
@@ -152,6 +160,7 @@ model Booking {
     @@unique([venueId, date, startTime])
     @@index([playerId])
     @@index([venueId, date])
+    @@index([venueId, status])
 }
 
 enum BookingStatus {
@@ -159,4 +168,18 @@ enum BookingStatus {
     confirmed
     rejected
     cancelled
+}
+
+model Favorite {
+    id Int @id @default(autoincrement())
+
+    userId  Int
+    user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+    venueId Int
+    venue   Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+    createdAt DateTime @default(now())
+
+    @@unique([userId, venueId])
+    @@index([userId])
 }

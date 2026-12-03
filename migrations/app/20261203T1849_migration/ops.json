@@ -1,0 +1,83 @@
+[
+  {
+    "id": "dropIndex.Booking.Booking_reference_key",
+    "label": "Drop index \"Booking_reference_key\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Booking_reference_key",
+        "table": "Booking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Booking_reference_key\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Booking_reference_key\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"Booking_reference_key\"",
+        "sql": "DROP INDEX \"public\".\"Booking_reference_key\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Booking_reference_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Booking_reference_key\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.Booking.reference",
+    "label": "Drop column \"reference\" from \"Booking\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Booking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Booking",
+          "reference"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"reference\"",
+        "sql": "ALTER TABLE \"public\".\"Booking\" DROP COLUMN \"reference\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reference\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Booking",
+          "reference"
+        ]
+      }
+    ]
+  }
+]

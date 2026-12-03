@@ -1,409 +1,472 @@
-const crypto = require("crypto");
 const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
-const db = require("../prismaClient");
+const { isUniqueViolation } = require("../utils/isUniqueViolation");
 const {
   uploadToCloudinary,
   deleteFromCloudinary,
 } = require("../utils/cloudinary");
+const db = require("../prismaClient");
 
 const Venue = db.orm.public.Venue;
 const Booking = db.orm.public.Booking;
 
-/* ---------- constants ---------- */
+const DEPOSIT_PERCENT = 0.2; // player pays 20% now, the rest at the venue
+const ACTIVE_STATUSES = ["pending", "confirmed"]; // these statuses block a slot
 
-const ACTIVE = ["pending", "confirmed"];
-const STATUSES = ["pending", "confirmed", "rejected"];
-const DEPOSIT_RATE = 0.2;
-const CURRENCY = "EGP";
-const RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+// ---------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^\+?\d{10,15}$/;
-const REFERENCE_RE = /^EL-[A-HJ-NP-Z2-9]{6}$/;
-const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+// "18:30" -> 1110
+function toMinutes(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
 
-// Adjust to your Venue model. Used for both select() and in-memory mapping.
-const VENUE_CARD_FIELDS = [
-  "id",
-  "name",
-  "imageUrl",
-  "area",
-  "city",
-  "sportType",
-];
+// 1110 -> "18:30"   (1500 -> "01:00", after midnight)
+function toTime(totalMinutes) {
+  const hours = Math.floor(totalMinutes / 60) % 24;
+  const minutes = totalMinutes % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
 
-/* ---------- helpers ---------- */
-
-const pad = (n) => String(n).padStart(2, "0");
-const format = (mins) =>
-  `${pad(Math.floor((mins % 1440) / 60))}:${pad(mins % 60)}`;
-
-const parseId = (v) => {
-  const n = Number(v);
-  return Number.isInteger(n) && n > 0 ? n : null;
-};
-
-// "YYYY-MM-DD" -> Date at UTC midnight, so the same day always matches
-const parseDate = (v) => {
-  if (typeof v !== "string" || !DATE_RE.test(v)) return null;
-  const d = new Date(`${v}T00:00:00.000Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
-};
-
-const todayUtc = () => {
-  const n = new Date();
-  return new Date(
-    Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()),
-  );
-};
-
-// Postgres unique violation (SQLSTATE 23505). Verify how Prisma 8 surfaces it.
-const isUniqueViolation = (e) =>
-  e?.code === "23505" || e?.cause?.code === "23505";
-
-// e.g. EL-7K2M9Q
-const generateReference = () => {
-  let s = "";
-  for (let i = 0; i < 6; i++) {
-    s += REF_ALPHABET[crypto.randomInt(REF_ALPHABET.length)];
-  }
-  return `EL-${s}`;
-};
-
-const generateSlots = (venue) => {
-  if (!(venue.bookingDuration > 0)) return [];
-
-  const [oh, om] = venue.openingTime.split(":").map(Number);
-  const [ch, cm] = venue.closingTime.split(":").map(Number);
-  const open = oh * 60 + om;
-  let close = ch * 60 + cm;
-  if (close <= open) close += 1440;
+// Builds every slot between opening and closing time.
+// Example: 16:00 -> 02:00 with 60 min = 16:00, 17:00, ... 01:00
+function getSlots(venue) {
+  const open = toMinutes(venue.openingTime);
+  let close = toMinutes(venue.closingTime);
+  if (close <= open) close += 24 * 60; // the venue closes after midnight
 
   const slots = [];
   for (
-    let s = open;
-    s + venue.bookingDuration <= close;
-    s += venue.bookingDuration
+    let start = open;
+    start + venue.bookingDuration <= close;
+    start += venue.bookingDuration
   ) {
     slots.push({
-      startTime: format(s),
-      endTime: format(s + venue.bookingDuration),
+      start, // minutes from the start of the day, used for the "past" check
+      startTime: toTime(start),
+      endTime: toTime(start + venue.bookingDuration),
     });
   }
   return slots;
-};
+}
 
-const calcPricing = (venue) => {
+// true if this slot on this date has already started
+function isPastSlot(date, slot) {
+  const slotStart = new Date(`${date}T00:00:00`);
+  slotStart.setMinutes(slot.start);
+  return slotStart < new Date();
+}
+
+function getPrices(venue) {
   const total = Math.round((venue.hourlyPrice * venue.bookingDuration) / 60);
-  const deposit = Math.round(total * DEPOSIT_RATE);
-  return { total, deposit, remaining: total - deposit };
-};
+  const deposit = Math.round(total * DEPOSIT_PERCENT);
+  return { total, deposit, payAtVenue: total - deposit };
+}
 
-const venueCard = (venue) =>
-  Object.fromEntries(VENUE_CARD_FIELDS.map((k) => [k, venue[k]]));
+// The venue info shown in the "Booking summary" card
+function venueSummary(venue) {
+  return {
+    id: venue.id,
+    name: venue.name,
+    city: venue.city,
+    neighborhood: venue.neighborhood,
+    sportCategory: venue.sportCategory,
+    imageUrl: venue.photos?.[0]?.imageUrl || null,
+  };
+}
 
-// Hide internal fields from API responses
-const toPublic = ({ receiptPublicId, ...booking }) => booking;
+// Never send the Cloudinary id to the client
+function hideInternalFields(booking) {
+  const { receiptPublicId, ...rest } = booking;
+  return rest;
+}
 
-const findBookableVenue = async (id) => {
-  const venue = await Venue.whereUnique({ id }).first();
-  return venue && venue.status === "approved" && venue.isActive ? venue : null;
-};
+// When does this booking start and end? (booking must include its venue)
+// A slot like 01:00 is after midnight, so it is on the next calendar day.
+function getBookingTimes(booking) {
+  const day = new Date(booking.date).toISOString().slice(0, 10); // "2026-12-12"
+  let startMinutes = toMinutes(booking.startTime);
+  let endMinutes = toMinutes(booking.endTime);
+  if (startMinutes < toMinutes(booking.venue.openingTime)) startMinutes += 24 * 60;
+  if (endMinutes <= startMinutes) endMinutes += 24 * 60;
 
-// Validates venue + date + start time. Throws AppError on any problem.
-const resolveSlot = async ({ venueId, date, startTime }) => {
-  const id = parseId(venueId);
-  if (!id) throw new AppError("Invalid venue id", 400);
+  const start = new Date(`${day}T00:00:00`);
+  start.setMinutes(startMinutes);
+  const end = new Date(`${day}T00:00:00`);
+  end.setMinutes(endMinutes);
+  return { start, end };
+}
 
-  const parsedDate = parseDate(date);
-  if (!parsedDate) throw new AppError("date must be YYYY-MM-DD", 400);
-  if (parsedDate < todayUtc()) {
-    throw new AppError("Cannot book a past date", 400);
+// The status shown on the "Booking History" page.
+// The database only has pending / confirmed / rejected / cancelled,
+// so a confirmed booking becomes "upcoming" or "completed" by its time.
+function getPageStatus(booking) {
+  if (booking.status !== "confirmed") return booking.status;
+  return getBookingTimes(booking).end < new Date() ? "completed" : "upcoming";
+}
+
+// A player can cancel a pending or confirmed booking that has not started yet
+function canCancel(booking) {
+  return (
+    ACTIVE_STATUSES.includes(booking.status) &&
+    getBookingTimes(booking).start > new Date()
+  );
+}
+
+// One row of the "Games played" table
+function historyRow(booking) {
+  return {
+    id: booking.id,
+    venue: venueSummary(booking.venue),
+    date: new Date(booking.date).toISOString().slice(0, 10),
+    startTime: booking.startTime,
+    endTime: booking.endTime,
+    paid: booking.depositPaid,
+    totalPrice: booking.totalPrice,
+    status: getPageStatus(booking),
+    canCancel: canCancel(booking),
+  };
+}
+
+// Checks the venue exists, the slot is real, not in the past and not taken.
+// (The format of venueId / date / startTime is checked in booking.validator.js)
+// Used by both checkout and create booking.
+async function checkSlot(venueId, date, startTime) {
+  const venue = await Venue.whereUnique({ id: Number(venueId) })
+    .include("photos")
+    .first();
+  if (!venue || venue.status !== "approved" || !venue.isActive) {
+    throw new AppError("Venue not found", 404);
   }
 
-  if (typeof startTime !== "string" || !TIME_RE.test(startTime)) {
-    throw new AppError("startTime must be HH:mm", 400);
+  const slot = getSlots(venue).find((s) => s.startTime === startTime);
+  if (!slot) {
+    throw new AppError(
+      `Invalid time. Venue is open ${venue.openingTime} - ${venue.closingTime}`,
+      400,
+    );
+  }
+  if (isPastSlot(date, slot)) {
+    throw new AppError("This time has already passed", 400);
   }
 
-  const venue = await findBookableVenue(id);
-  if (!venue) throw new AppError("Invalid venue", 404);
-
-  const slot = generateSlots(venue).find((s) => s.startTime === startTime);
-  if (!slot) throw new AppError("Invalid time slot", 400);
-
-  return { venue, slot, date: parsedDate };
-};
-
-// "Player details" section of the design
-const parseContact = (body) => {
-  const fullName = String(body.fullName ?? "").trim();
-  const phone = String(body.phone ?? "").replace(/[\s-]/g, "");
-  const email = String(body.email ?? "")
-    .trim()
-    .toLowerCase();
-  const notes = String(body.notes ?? "").trim();
-
-  if (fullName.length < 2 || fullName.length > 100) {
-    throw new AppError("Full name is required (2-100 characters)", 400);
-  }
-  if (!PHONE_RE.test(phone)) {
-    throw new AppError("Invalid phone number", 400);
-  }
-  if (!EMAIL_RE.test(email)) {
-    throw new AppError("Invalid email address", 400);
-  }
-  if (notes.length > 500) {
-    throw new AppError("Note must be 500 characters or less", 400);
+  const existing = await Booking.where({
+    venueId: venue.id,
+    date: new Date(date),
+    startTime,
+  }).first();
+  if (existing && ACTIVE_STATUSES.includes(existing.status)) {
+    throw new AppError("This slot is already booked", 409);
   }
 
-  return { fullName, phone, email, notes: notes || null };
-};
+  return { venue, slot, existing };
+}
 
-/* ---------- controllers ---------- */
-
-// Slot picker: GET /bookings/venues/:id/slots?date=YYYY-MM-DD
+// ---------------------------------------------------------------
+// GET /bookings/venues/:id/slots?date=2026-12-12
+// Slot picker: all slots of the day and whether each one is free
+// ---------------------------------------------------------------
 exports.getVenueSlots = async (req, res) => {
-  const id = parseId(req.params.id);
-  if (!id) throw new AppError("Invalid venue id", 400);
+  const { date } = req.query;
 
-  const date = parseDate(req.query.date);
-  if (!date) throw new AppError("date must be YYYY-MM-DD", 400);
+  const venue = await Venue.whereUnique({ id: Number(req.params.id) }).first();
+  if (!venue || venue.status !== "approved" || !venue.isActive) {
+    throw new AppError("Venue not found", 404);
+  }
 
-  const venue = await findBookableVenue(id);
-  if (!venue) throw new AppError("Invalid venue", 404);
-
-  const bookings = await Booking.where({ venueId: venue.id, date })
-    .where((b) => b.status.in(ACTIVE))
+  const bookings = await Booking.where({ venueId: venue.id, date: new Date(date) })
+    .where((b) => b.status.in(ACTIVE_STATUSES))
     .all();
+  const takenTimes = bookings.map((b) => b.startTime);
 
-  const taken = new Set(bookings.map((b) => b.startTime));
-
-  const slots = generateSlots(venue).map((s) => ({
-    ...s,
-    available: !taken.has(s.startTime),
+  const slots = getSlots(venue).map((slot) => ({
+    startTime: slot.startTime,
+    endTime: slot.endTime,
+    available: !takenTimes.includes(slot.startTime) && !isPastSlot(date, slot),
   }));
 
-  return sendSuccess(
-    res,
-    { data: { price: venue.hourlyPrice, slots } },
-    "slots fetched",
-  );
+  return sendSuccess(res, { price: venue.hourlyPrice, slots }, "slots fetched");
 };
 
-// "Complete your booking" page: GET /bookings/checkout?venueId=&date=&startTime=
-// Returns everything the page shows before the player confirms.
+// ---------------------------------------------------------------
+// GET /bookings/checkout?venueId=2&date=2026-12-12&startTime=18:00
+// Everything the "Complete your booking" page shows
+// ---------------------------------------------------------------
 exports.getCheckout = async (req, res) => {
-  const { venue, slot, date } = await resolveSlot(req.query);
-
-  const taken = await Booking.where({
-    venueId: venue.id,
-    date,
-    startTime: slot.startTime,
-  })
-    .where((b) => b.status.in(ACTIVE))
-    .first();
-  if (taken) throw new AppError("This slot is already booked", 409);
-
-  const { total, deposit, remaining } = calcPricing(venue);
-  const reference = generateReference();
+  const { venueId, date, startTime } = req.query;
+  const { venue, slot } = await checkSlot(venueId, date, startTime);
+  const prices = getPrices(venue);
 
   return sendSuccess(
     res,
     {
-      data: {
-        checkout: {
-          reference,
-          venue: venueCard(venue),
-          date: req.query.date,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-          durationMinutes: venue.bookingDuration,
-          pricing: {
-            currency: CURRENCY,
-            total,
-            deposit,
-            payAtVenue: remaining,
-            totalToPay: deposit,
-          },
-          payment: {
-            method: "instapay",
-            amountToTransfer: deposit,
-            address: venue.instapayAddress,
-            recipientName: venue.name,
-            transferNote: reference,
-          },
-          // prefill for the Player details form; adjust to your user model
-          player: {
-            fullName: req.user.name,
-            phone: req.user.phone,
-            email: req.user.email,
-          },
-        },
+      // "Player details" form (pre-filled from the logged in user)
+      player: {
+        fullName: req.user.name,
+        phone: req.user.phone,
+        email: req.user.email,
+      },
+      // "Booking summary" card
+      summary: {
+        venue: venueSummary(venue),
+        date,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        durationMinutes: venue.bookingDuration,
+        currency: "EGP",
+        total: prices.total,
+        depositToPayNow: prices.deposit,
+        payAtVenue: prices.payAtVenue,
+        totalToPay: prices.deposit,
+      },
+      // "Transfer with InstaPay" box
+      payment: {
+        method: "instapay",
+        amountToTransfer: prices.deposit,
+        instapayAddress: venue.instapayAddress,
+        recipientName: venue.name,
       },
     },
     "checkout ready",
   );
 };
 
-// "Confirm booking" button: POST /bookings (multipart/form-data)
-// fields: venueId, date, startTime, reference, fullName, phone, email, notes
+// ---------------------------------------------------------------
+// POST /bookings   (form-data)
+// "Confirm booking" button
+// fields: venueId, date, startTime, fullName, phone, email, notes
 // file:   receipt (JPG, PNG or PDF, max 10 MB)
+// ---------------------------------------------------------------
 exports.createBooking = async (req, res) => {
-  if (!req.file) throw new AppError("Receipt file is required", 400);
-  if (!RECEIPT_TYPES.includes(req.file.mimetype)) {
-    throw new AppError("Receipt must be a JPG, PNG or PDF", 400);
-  }
+  // already validated and cleaned by createBookingValidator
+  const { venueId, date, startTime, fullName, phone, email, notes } = req.body;
 
-  const contact = parseContact(req.body);
+  // 1) check the venue and the slot
+  const { venue, slot, existing } = await checkSlot(venueId, date, startTime);
+  const prices = getPrices(venue);
 
-  const { reference } = req.body;
-  if (typeof reference !== "string" || !REFERENCE_RE.test(reference)) {
-    throw new AppError("Invalid booking reference", 400);
-  }
-
-  const { venue, slot, date } = await resolveSlot(req.body);
-  const { total, deposit, remaining } = calcPricing(venue);
-
-  // Upload first, so nothing is deleted if the upload fails
-  const result = await uploadToCloudinary(req.file.buffer, "receipts");
-  let oldReceiptId = null;
+  // 2) upload the receipt
+  const receipt = await uploadToCloudinary(req.file.buffer, "receipts");
 
   try {
-    const booking = await db.transaction(async (tx) => {
-      const bookings = tx.orm.public.Booking;
-
-      const old = await bookings
-        .where({ venueId: venue.id, date, startTime: slot.startTime })
-        .first();
-
-      if (old && ACTIVE.includes(old.status)) {
-        throw new AppError("This slot is already booked", 409);
-      }
-      if (old) {
-        await bookings.whereUnique({ id: old.id }).delete();
-        oldReceiptId = old.receiptPublicId;
-      }
-
-      return bookings.create({
-        reference,
-        playerId: req.user.id,
-        venueId: venue.id,
-        date,
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        totalPrice: total,
-        depositPaid: deposit,
-        remaining,
-        contactName: contact.fullName,
-        contactPhone: contact.phone,
-        contactEmail: contact.email,
-        notes: contact.notes,
-        receiptUrl: result.secure_url,
-        receiptPublicId: result.public_id,
-      });
-    });
-
-    // Best-effort cleanup of the replaced booking's receipt
-    if (oldReceiptId) {
-      deleteFromCloudinary(oldReceiptId).catch(console.error);
+    // a rejected / cancelled booking still holds this slot in the table, remove it
+    if (existing) {
+      await Booking.whereUnique({ id: existing.id }).delete();
+      deleteFromCloudinary(existing.receiptPublicId).catch(console.error);
     }
+
+    // 3) save the booking
+    const booking = await Booking.create({
+      playerId: req.user.id,
+      venueId: venue.id,
+      date: new Date(date),
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      totalPrice: prices.total,
+      depositPaid: prices.deposit,
+      remaining: prices.payAtVenue,
+      contactName: fullName,
+      contactPhone: phone,
+      contactEmail: email,
+      notes: notes || null,
+      receiptUrl: receipt.secure_url,
+      receiptPublicId: receipt.public_id,
+    });
 
     return sendSuccess(
       res,
-      { data: { booking: { ...toPublic(booking), venue: venueCard(venue) } } },
-      "booking submitted",
+      { booking: { ...hideInternalFields(booking), venue: venueSummary(venue) } },
+      "booking submitted, waiting for the owner to review your payment",
       201,
     );
   } catch (error) {
-    await deleteFromCloudinary(result.public_id).catch(console.error);
+    // the booking was not saved, so delete the uploaded receipt
+    deleteFromCloudinary(receipt.public_id).catch(console.error);
+
+    // two players booked the same slot at the same moment
     if (isUniqueViolation(error)) {
-      throw new AppError(
-        "This slot or booking reference is already taken, please refresh",
-        409,
-      );
+      throw new AppError("This slot was just booked, please pick another", 409);
     }
     throw error;
   }
 };
 
+// ---------------------------------------------------------------
+// GET /bookings/my?status=upcoming&limit=7
+// "Booking History" page: top cards, tab counts and the table
+// status: all | upcoming | pending | completed | cancelled | rejected
+// limit:  how many rows to return (leave it out for "View all")
+// ---------------------------------------------------------------
 exports.getMyBookings = async (req, res) => {
+  const status = req.query.status || "all";
+  const limit = req.query.limit ? Number(req.query.limit) : null;
+
   const bookings = await Booking.where({ playerId: req.user.id })
-    .include("venue", (v) => v.select(...VENUE_CARD_FIELDS))
+    .include("venue", (venue) => venue.include("photos"))
+    .all();
+
+  // newest first
+  const rows = bookings
+    .map(historyRow)
+    .sort((a, b) =>
+      `${b.date} ${b.startTime}`.localeCompare(`${a.date} ${a.startTime}`),
+    );
+
+  // numbers in the tabs: All (7) Upcoming (2) ...
+  const counts = {
+    all: rows.length,
+    upcoming: rows.filter((r) => r.status === "upcoming").length,
+    pending: rows.filter((r) => r.status === "pending").length,
+    completed: rows.filter((r) => r.status === "completed").length,
+    cancelled: rows.filter((r) => r.status === "cancelled").length,
+    rejected: rows.filter((r) => r.status === "rejected").length,
+  };
+
+  // top cards
+  const upcoming = rows
+    .filter((r) => r.status === "upcoming")
+    .sort((a, b) =>
+      `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
+    );
+  const thisMonth = new Date().toLocaleDateString("en-CA").slice(0, 7); // "2026-12"
+  const stats = {
+    upcomingGames: upcoming.length,
+    nextGame: upcoming[0] ? upcoming[0].date : null,
+    gamesPlayed: counts.completed,
+    gamesPlayedThisMonth: rows.filter(
+      (r) => r.status === "completed" && r.date.startsWith(thisMonth),
+    ).length,
+  };
+
+  // the table
+  let list = status === "all" ? rows : rows.filter((r) => r.status === status);
+  if (limit) list = list.slice(0, limit);
+
+  return sendSuccess(
+    res,
+    { stats, counts, bookings: list },
+    "bookings fetched",
+  );
+};
+
+// ---------------------------------------------------------------
+// GET /bookings/:id
+// "Details" button. The player who booked, the venue owner or an admin.
+// ---------------------------------------------------------------
+exports.getBookingDetails = async (req, res) => {
+  const booking = await Booking.whereUnique({ id: Number(req.params.id) })
+    .include("venue", (venue) => venue.include("photos"))
+    .first();
+  if (!booking) throw new AppError("Booking not found", 404);
+
+  const isPlayer = booking.playerId === req.user.id;
+  const isOwner = booking.venue.ownerId === req.user.id;
+  if (!isPlayer && !isOwner && req.user.role !== "ADMIN") {
+    throw new AppError("Booking not found", 404);
+  }
+
+  return sendSuccess(
+    res,
+    {
+      booking: {
+        ...hideInternalFields(booking),
+        ...historyRow(booking),
+        venue: {
+          ...venueSummary(booking.venue),
+          streetAddress: booking.venue.streetAddress,
+          contactPhone: booking.venue.contactPhone,
+        },
+      },
+    },
+    "booking fetched",
+  );
+};
+
+// ---------------------------------------------------------------
+// PATCH /bookings/:id/cancel
+// "Cancel" button. Only the player who booked, and only before it starts.
+// ---------------------------------------------------------------
+exports.cancelBooking = async (req, res) => {
+  const booking = await Booking.whereUnique({ id: Number(req.params.id) })
+    .include("venue")
+    .first();
+  if (!booking || booking.playerId !== req.user.id) {
+    throw new AppError("Booking not found", 404);
+  }
+  if (!canCancel(booking)) {
+    throw new AppError(
+      `This booking can't be cancelled (it is ${getPageStatus(booking)})`,
+      409,
+    );
+  }
+
+  const updated = await Booking.whereUnique({ id: booking.id }).update({
+    status: "cancelled",
+  });
+
+  return sendSuccess(
+    res,
+    { booking: hideInternalFields(updated) },
+    "booking cancelled",
+  );
+};
+
+// ---------------------------------------------------------------
+// GET /bookings/venue/:venueId?status=pending
+// Owner (or admin) sees the bookings of one venue
+// ---------------------------------------------------------------
+exports.getVenueBookings = async (req, res) => {
+  const venue = await Venue.whereUnique({ id: Number(req.params.venueId) }).first();
+  if (!venue) throw new AppError("Venue not found", 404);
+  if (req.user.role !== "ADMIN" && venue.ownerId !== req.user.id) {
+    throw new AppError("You are not the owner of this venue", 403);
+  }
+
+  const filter = { venueId: venue.id };
+  if (req.query.status) filter.status = req.query.status;
+
+  const bookings = await Booking.where(filter)
     .orderBy((b) => b.date.desc())
     .all();
 
   return sendSuccess(
     res,
-    { data: { bookings: bookings.map(toPublic) } },
+    { bookings: bookings.map(hideInternalFields) },
     "bookings fetched",
   );
 };
 
-// Owner view. Contact details come from the booking itself, so the
-// player's account row (and its password hash) is never loaded.
-exports.getVenueBookings = async (req, res) => {
-  const id = parseId(req.params.venueId);
-  if (!id) throw new AppError("Invalid venue id", 400);
-
-  const { status } = req.query;
-  if (status && !STATUSES.includes(status)) {
-    throw new AppError("Invalid status filter", 400);
-  }
-
-  const venue = await Venue.whereUnique({ id }).first();
-  if (!venue) throw new AppError("Venue not found", 404);
-  if (venue.ownerId !== req.user.id) throw new AppError("Not allowed", 403);
-
-  let query = Booking.where({ venueId: venue.id });
-  if (status) query = query.where({ status });
-
-  const bookings = await query.orderBy((b) => b.date.desc()).all();
-
-  return sendSuccess(
-    res,
-    { data: { bookings: bookings.map(toPublic) } },
-    "bookings fetched",
-  );
-};
-
+// ---------------------------------------------------------------
+// PATCH /bookings/:id/status
+// body: { "status": "confirmed" }
+//   or  { "status": "rejected", "rejectionReason": "..." }
+// ---------------------------------------------------------------
 exports.updateBookingStatus = async (req, res) => {
-  const id = parseId(req.params.id);
-  if (!id) throw new AppError("Invalid booking id", 400);
+  // already validated by updateStatusValidator
+  const { status, rejectionReason } = req.body;
 
-  const { status } = req.body;
-  const rejectionReason = req.body.rejectionReason?.trim();
-
-  if (!["confirmed", "rejected"].includes(status)) {
-    throw new AppError("Status must be confirmed or rejected", 400);
-  }
-  if (status === "rejected" && !rejectionReason) {
-    throw new AppError("Rejection reason is required", 400);
-  }
-
-  const booking = await Booking.whereUnique({ id }).first();
+  const booking = await Booking.whereUnique({ id: Number(req.params.id) }).first();
   if (!booking) throw new AppError("Booking not found", 404);
 
   const venue = await Venue.whereUnique({ id: booking.venueId }).first();
-  if (!venue || venue.ownerId !== req.user.id) {
-    throw new AppError("Not allowed", 403);
+  if (req.user.role !== "ADMIN" && venue.ownerId !== req.user.id) {
+    throw new AppError("You are not the owner of this venue", 403);
   }
 
-  // Conditional update: only succeeds if it's still pending
-  const updated = await Booking.whereUnique({ id: booking.id })
-    .where({ status: "pending" })
-    .update({
-      status,
-      rejectionReason: status === "rejected" ? rejectionReason : null,
-    });
+  if (booking.status !== "pending") {
+    throw new AppError(`Booking is already ${booking.status}`, 409);
+  }
 
-  if (!updated) throw new AppError("Booking already reviewed", 409);
+  const updated = await Booking.whereUnique({ id: booking.id }).update({
+    status,
+    rejectionReason: status === "rejected" ? rejectionReason : null,
+  });
 
   return sendSuccess(
     res,
-    { data: { booking: toPublic(updated) } },
+    { booking: hideInternalFields(updated) },
     `booking ${status}`,
   );
 };

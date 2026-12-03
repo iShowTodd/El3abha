@@ -12,6 +12,7 @@ const bookingRoutes = require("./routes/booking.route");
 const userRoutes = require("./routes/user.route");
 const ownerRoutes = require("./routes/owner.route");
 const adminRoutes = require("./routes/admin.route");
+const favoriteRoutes = require("./routes/favorite.route");
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.use("/api/v1/bookings", bookingRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/owners", ownerRoutes);
 app.use("/api/v1/admins", adminRoutes);
+app.use("/api/v1/favorites", favoriteRoutes);
 
 app.use(notFound);
 
