@@ -21,7 +21,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'06450fc23aa6305ac5df4ed4ff8ca591083a468356c4dec1277733dcf62e1414'>;
+  StorageHashBase<'d639bd1656d9430b55f200d04494e11171e2a19cecc4b3f3fe4c1eae80f5dfbd'>;
 export type ExecutionHash =
   ExecutionHashBase<'2a833ca6fa1eb3f5e98dfebffed0f98c8eb21b2c62cfa5d856b094f7af80f8f1'>;
 export type ProfileHash =
@@ -266,6 +266,8 @@ export type FieldOutputTypes = {
       readonly passwordResetToken: CodecTypes['pg/text@1']['output'] | null;
       readonly passwordResetVerified: CodecTypes['pg/bool@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'];
+      readonly photo: CodecTypes['pg/text@1']['output'] | null;
+      readonly profilePicture: CodecTypes['pg/text@1']['output'] | null;
       readonly role: 'PLAYER' | 'OWNER' | 'ADMIN';
     };
     readonly Venue: {
@@ -336,6 +338,8 @@ export type FieldInputTypes = {
       readonly passwordResetToken: CodecTypes['pg/text@1']['input'] | null;
       readonly passwordResetVerified: CodecTypes['pg/bool@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'];
+      readonly photo: CodecTypes['pg/text@1']['input'] | null;
+      readonly profilePicture: CodecTypes['pg/text@1']['input'] | null;
       readonly role: 'PLAYER' | 'OWNER' | 'ADMIN';
     };
     readonly Venue: {
@@ -406,6 +410,8 @@ export type StorageColumnTypes = {
       readonly passwordResetToken: CodecTypes['pg/text@1']['output'] | null;
       readonly passwordResetVerified: CodecTypes['pg/bool@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'];
+      readonly photo: CodecTypes['pg/text@1']['output'] | null;
+      readonly profilePicture: CodecTypes['pg/text@1']['output'] | null;
       readonly role: 'PLAYER' | 'OWNER' | 'ADMIN';
     };
     readonly Venue: {
@@ -476,6 +482,8 @@ export type StorageColumnInputTypes = {
       readonly passwordResetToken: CodecTypes['pg/text@1']['input'] | null;
       readonly passwordResetVerified: CodecTypes['pg/bool@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'];
+      readonly photo: CodecTypes['pg/text@1']['input'] | null;
+      readonly profilePicture: CodecTypes['pg/text@1']['input'] | null;
       readonly role: 'PLAYER' | 'OWNER' | 'ADMIN';
     };
     readonly Venue: {
@@ -549,6 +557,8 @@ export namespace Models {
     passwordResetToken: CodecTypes['pg/text@1']['output'] | null;
     passwordResetVerified: CodecTypes['pg/bool@1']['output'];
     phone: CodecTypes['pg/text@1']['output'];
+    photo: CodecTypes['pg/text@1']['output'] | null;
+    profilePicture: CodecTypes['pg/text@1']['output'] | null;
     role: 'PLAYER' | 'OWNER' | 'ADMIN';
     bookings: public_Booking[];
     venues: public_Venue[];
@@ -853,6 +863,18 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly photo: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly profilePicture: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly role: {
@@ -1398,6 +1420,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly photo: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly profilePicture: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly role: {
                 readonly nullable: false;
                 readonly type: {
@@ -1446,6 +1476,8 @@ type ContractBase = Omit<
                 readonly passwordResetToken: { readonly column: 'passwordResetToken' };
                 readonly passwordResetVerified: { readonly column: 'passwordResetVerified' };
                 readonly phone: { readonly column: 'phone' };
+                readonly photo: { readonly column: 'photo' };
+                readonly profilePicture: { readonly column: 'profilePicture' };
                 readonly role: { readonly column: 'role' };
               };
             };

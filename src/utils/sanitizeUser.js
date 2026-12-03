@@ -5,7 +5,7 @@ const PUBLIC_USER_FIELDS = [
   "phone",
   "role",
   "isActive",
-  "createdAt",
+  "profilePicture",
 ];
 
 const sanitizeUser = (user) => {

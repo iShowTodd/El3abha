@@ -310,6 +310,20 @@
                   "kind": "scalar"
                 }
               },
+              "photo": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "profilePicture": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "role": {
                 "nullable": false,
                 "type": {
@@ -387,6 +401,12 @@
                 },
                 "phone": {
                   "column": "phone"
+                },
+                "photo": {
+                  "column": "photo"
+                },
+                "profilePicture": {
+                  "column": "profilePicture"
                 },
                 "role": {
                   "column": "role"
@@ -1118,6 +1138,16 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "photo": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "profilePicture": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "role": {
                   "codecId": "pg/enum@1",
                   "dataType": "pg/enum",
@@ -1573,7 +1603,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "06450fc23aa6305ac5df4ed4ff8ca591083a468356c4dec1277733dcf62e1414"
+    "storageHash": "d639bd1656d9430b55f200d04494e11171e2a19cecc4b3f3fe4c1eae80f5dfbd"
   },
   "execution": {
     "executionHash": "2a833ca6fa1eb3f5e98dfebffed0f98c8eb21b2c62cfa5d856b094f7af80f8f1",

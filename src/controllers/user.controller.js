@@ -6,7 +6,7 @@ const db = require("../prismaClient");
 const {
   uploadToCloudinary,
   deleteFromCloudinary,
-  safeDeleteFromCloudinary,
+  getOptimizedImageUrl,
 } = require("../utils/cloudinary");
 
 const User = db.orm.public.User;
@@ -71,29 +71,9 @@ exports.updateUserProfile = async (req, res, next) => {
 };
 
 exports.deleteUserProfile = async (req, res, next) => {
-  const user = await User.whereUnique({ id: req.user.id })
-    .select("id", "profilePicture")
-    .first();
-
-  if (!user) {
-    return next(new AppError("User not found", 404));
-  }
-
-  const [ownedVenues, playerBookings] = await Promise.all([
-    Venue.where({ ownerId: user.id }).include("photos").all(),
-    Booking.where({ playerId: user.id }).select("receiptPublicId").all(),
-  ]);
-
-  const publicIds = [
-    user.profilePicture,
-    ...ownedVenues.flatMap((v) => (v.photos || []).map((p) => p.publicId)),
-    ...playerBookings.map((b) => b.receiptPublicId),
-  ].filter(Boolean);
-
-  await User.whereUnique({ id: req.user.id }).delete();
-
-  await Promise.all(publicIds.map((id) => safeDeleteFromCloudinary(id)));
-
+  await User.where({
+    id: req.user.id,
+  }).delete();
   return sendSuccess(res, null, "User profile deleted successfully", 200);
 };
 
@@ -126,14 +106,14 @@ exports.uploadProfilePicture = async (req, res, next) => {
   try {
     updatedUser = await User.whereUnique({ id: req.user.id })
       .select(...PUBLIC_USER_FIELDS)
-      .update({ profilePicture: publicId });
+      .update({ profilePicture: getOptimizedImageUrl(publicId) });
   } catch (error) {
-    await safeDeleteFromCloudinary(publicId);
+    await deleteFromCloudinary(publicId);
     throw error;
   }
 
   if (currentUser.profilePicture && currentUser.profilePicture !== publicId) {
-    await safeDeleteFromCloudinary(currentUser.profilePicture);
+    await deleteFromCloudinary(currentUser.profilePicture);
   }
 
   return sendSuccess(
@@ -148,10 +128,6 @@ exports.deleteProfilePicture = async (req, res, next) => {
   const user = await User.whereUnique({ id: req.user.id })
     .select("id", "profilePicture")
     .first();
-
-  if (!user) {
-    return next(new AppError("User not found", 404));
-  }
 
   if (!user.profilePicture) {
     return next(new AppError("No profile picture to delete", 400));

@@ -27,6 +27,7 @@ const router = Router();
 router.get("/", getAllVenues);
 
 router.get("/my", protect, allowedTo("OWNER"), getMyVenues);
+
 router.get("/admin/all", protect, allowedTo("ADMIN"), getAllVenuesAdmin);
 
 router.get("/:id", venueIdValidator, getVenue);

@@ -28,14 +28,14 @@ router.get("/bookings/my", protect, allowedTo("PLAYER"), getMyBookings);
 router.get(
   "/bookings/venue/:venueId",
   protect,
-  allowedTo("OWNER"),
+  allowedTo("OWNER", "ADMIN"),
   getVenueBookings,
 );
 
 router.patch(
   "/bookings/:id/status",
   protect,
-  allowedTo("OWNER"),
+  allowedTo("OWNER", "ADMIN"),
   updateBookingStatus,
 );
 
