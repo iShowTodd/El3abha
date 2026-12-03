@@ -13,6 +13,7 @@ const userRoutes = require("./routes/user.route");
 const ownerRoutes = require("./routes/owner.route");
 const adminRoutes = require("./routes/admin.route");
 const favoriteRoutes = require("./routes/favorite.route");
+const reviewRoutes = require("./routes/review.route");
 
 const app = express();
 
@@ -50,6 +51,7 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/owners", ownerRoutes);
 app.use("/api/v1/admins", adminRoutes);
 app.use("/api/v1/favorites", favoriteRoutes);
+app.use("/api/v1/reviews", reviewRoutes);
 
 app.use(notFound);
 

@@ -138,6 +138,12 @@ const image = body("image")
 
 const id = param("id").isInt({ min: 1 }).withMessage("Invalid venue ID");
 
+// where players send the deposit, e.g. "ahmed@instapay" or a phone number
+const instapayAddress = optionalField("instapayAddress")
+  .trim()
+  .isLength({ min: 3, max: 100 })
+  .withMessage("InstaPay address must be 3-100 characters");
+
 const rejectionReason = text("rejectionReason", "Rejection reason", 5, 500);
 
 exports.createVenueValidator = [
@@ -158,6 +164,30 @@ exports.createVenueValidator = [
   ...facilities,
   openingTime,
   closingTime,
+  instapayAddress,
+  validate,
+];
+
+// PATCH /owners/venues/:id -> every field is optional, but if it is sent it must be valid
+exports.updateVenueValidator = [
+  param("id").isInt({ min: 1, max: 2147483647 }).withMessage("Invalid venue ID"),
+  optionalField("name").trim().isLength({ min: 2, max: 60 }).withMessage("Name must be 2-60 characters"),
+  optionalField("description").trim().isLength({ min: 10, max: 1000 }).withMessage("Description must be 10-1000 characters"),
+  optionalField("sportCategory").isIn(SPORT_CATEGORIES).withMessage(`Sport category must be one of: ${SPORT_CATEGORIES.join(", ")}`),
+  optionalField("pitchSize").isIn(PITCH_SIZES).withMessage(`Pitch size must be one of: ${PITCH_SIZES.join(", ")}`),
+  optionalField("surface").isIn(PITCH_SURFACES).withMessage(`Surface must be one of: ${PITCH_SURFACES.join(", ")}`),
+  optionalField("hourlyPrice").isInt({ min: 1, max: 100000 }).withMessage("Hourly price must be a whole number between 1 and 100000").bail().toInt(),
+  bookingDuration,
+  optionalField("city").trim().isLength({ min: 2, max: 50 }).withMessage("City must be 2-50 characters"),
+  optionalField("neighborhood").trim().isLength({ min: 2, max: 50 }).withMessage("Neighborhood must be 2-50 characters"),
+  optionalField("streetAddress").trim().isLength({ min: 5, max: 150 }).withMessage("Street address must be 5-150 characters"),
+  optionalField("contactPhone").trim().isMobilePhone("ar-EG").withMessage("Contact phone must be a valid Egyptian mobile number"),
+  ...coordinate("latitude", "Latitude", 90, "longitude"),
+  ...coordinate("longitude", "Longitude", 180, "latitude"),
+  ...facilities,
+  time("openingTime", "Opening time"),
+  time("closingTime", "Closing time"),
+  instapayAddress,
   validate,
 ];
 

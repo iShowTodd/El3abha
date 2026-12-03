@@ -27,7 +27,10 @@ const venueIdRule = (field) =>
     .toInt();
 
 const idParam = (name) =>
-  param(name).isInt({ min: 1 }).withMessage(`Invalid ${name}`).toInt();
+  param(name)
+    .isInt({ min: 1, max: 2147483647 }) // bigger ids crash the database query
+    .withMessage(`Invalid ${name}`)
+    .toInt();
 
 // ---------- validators per endpoint ----------
 

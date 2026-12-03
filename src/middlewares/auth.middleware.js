@@ -21,13 +21,30 @@ exports.protect = async (req, res, next) => {
     );
   }
 
-  const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+  // an expired or broken token is a 401 (so the app calls /auth/refresh), not a server crash
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+  } catch (error) {
+    const message =
+      error.name === "TokenExpiredError"
+        ? "Your session has expired. Please log in again."
+        : "Invalid token. Please log in again.";
+    return next(new AppError(message, 401));
+  }
 
   const currentUser = await User.first({ id: decoded.userId });
 
   if (!currentUser) {
     return next(
       new AppError("The user belonging to this token no longer exists.", 401),
+    );
+  }
+
+  // suspended by an admin from the dashboard
+  if (!currentUser.isActive) {
+    return next(
+      new AppError("Your account has been suspended. Please contact support.", 403),
     );
   }
 

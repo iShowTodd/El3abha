@@ -20,12 +20,14 @@ model User {
     passwordResetExpires  DateTime?
     passwordResetVerified Boolean   @default(false)
 
-    profilePicture String?
+    profilePicture         String?
+    profilePicturePublicId String? // needed to delete the picture from Cloudinary
     photo          String?
 
     venues   Venue[]
     bookings  Booking[]
     favorites Favorite[]
+    reviews   Review[]
 
     @@index([passwordResetCode])
     @@index([passwordResetToken])
@@ -63,6 +65,8 @@ model Venue {
     facilities Facility[]   @default([])
     bookings   Booking[]
     favorites  Favorite[]
+    reviews    Review[]
+    blocks     BlockedSlot[]
 
     openingTime String @default("12:00")
     closingTime String @default("03:00")
@@ -182,4 +186,39 @@ model Favorite {
 
     @@unique([userId, venueId])
     @@index([userId])
+}
+
+model Review {
+    id Int @id @default(autoincrement())
+
+    userId  Int
+    user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+    venueId Int
+    venue   Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+    rating  Int
+    comment String?
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@unique([userId, venueId])
+    @@index([venueId])
+}
+
+// A time range the owner closed (maintenance, private event, ...)
+model BlockedSlot {
+    id Int @id @default(autoincrement())
+
+    venueId Int
+    venue   Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+    date      DateTime @db.Date
+    startTime String
+    endTime   String
+    reason    String
+
+    createdAt DateTime @default(now())
+
+    @@index([venueId, date])
 }

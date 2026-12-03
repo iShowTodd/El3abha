@@ -1,73 +1,53 @@
 const { Router } = require("express");
+
 const { protect, allowedTo } = require("../middlewares/auth.middleware");
-const users = require("../controllers/adminUser.controller");
-const venues = require("../controllers/adminVenue.controller");
-const bookings = require("../controllers/adminBooking.controller");
-const operations = require("../controllers/adminOperation.controller");
-const reports = require("../controllers/adminReport.controller");
-const validate = require("../validators/admin.validator");
+
+const {
+  listUsersValidator,
+  userIdValidator,
+  listVenuesValidator,
+  listBookingsValidator,
+} = require("../validators/admin.validator");
+const {
+  venueIdValidator,
+  rejectVenueValidator,
+} = require("../validators/venue.validator");
+const { bookingIdValidator } = require("../validators/booking.validator");
+
+const {
+  getOverview,
+  listUsers,
+  suspendUser,
+  restoreUser,
+  listVenues,
+  getVenueForReview,
+  listBookings,
+} = require("../controllers/admin.controller");
+// reused from the other controllers
+const { approveVenue, rejectVenue } = require("../controllers/venue.controller");
+const { getBookingDetails } = require("../controllers/booking.controller");
 
 const router = Router();
 
+// every admin route needs a logged in admin
 router.use(protect, allowedTo("ADMIN"));
 
-router.get("/overview", reports.getOverview);
+// Overview page
+router.get("/overview", getOverview);
 
-router.get("/users", validate.userList, users.listUsers);
-router.get("/owners", validate.userList, users.listUsers);
-router.patch("/users/:id/active", validate.setActive, users.setUserActive);
-router.get("/owners/:id/verification", validate.id, users.getOwnerVerification);
-router.patch(
-  "/owners/:id/verification",
-  validate.ownerVerification,
-  users.decideOwnerVerification,
-);
+// Users & owners page
+router.get("/users", listUsersValidator, listUsers);
+router.patch("/users/:id/suspend", userIdValidator, suspendUser);
+router.patch("/users/:id/restore", userIdValidator, restoreUser);
 
-router.get("/venues/approvals", validate.venueList, venues.listVenues);
-router.get("/venues", validate.venueList, venues.listVenues);
-router.get("/venues/:id", validate.id, venues.getVenue);
-router.patch("/venues/:id/approve", validate.id, venues.approveVenue);
-router.patch("/venues/:id/reject", validate.rejectVenue, venues.rejectVenue);
+// Stadium approvals page
+router.get("/venues", listVenuesValidator, listVenues);
+router.get("/venues/:id", venueIdValidator, getVenueForReview);
+router.patch("/venues/:id/approve", venueIdValidator, approveVenue);
+router.patch("/venues/:id/reject", rejectVenueValidator, rejectVenue);
 
-router.get("/bookings", validate.bookingList, bookings.listBookings);
-router.get("/bookings/:id", validate.id, bookings.getBooking);
-router.patch(
-  "/bookings/:id/reject",
-  validate.rejectBooking,
-  bookings.rejectBooking,
-);
-router.patch(
-  "/bookings/:id/cancel",
-  validate.cancelBooking,
-  bookings.cancelBooking,
-);
-
-router.get("/categories", validate.categoryList, operations.listCategories);
-router.post("/categories", validate.categoryCreate, operations.createCategory);
-router.put(
-  "/categories/:id",
-  validate.categoryUpdate,
-  operations.updateCategory,
-);
-router.patch(
-  "/categories/:id",
-  validate.categoryUpdate,
-  operations.updateCategory,
-);
-router.delete("/categories/:id", validate.id, operations.retireCategory);
-
-router.get("/complaints", validate.complaintList, operations.listComplaints);
-router.get("/complaints/:id", validate.id, operations.getComplaint);
-router.patch(
-  "/complaints/:id/resolve",
-  validate.resolveComplaint,
-  operations.resolveComplaint,
-);
-
-router.get("/settings", operations.getSettings);
-router.put("/settings", operations.updateSettings);
-router.get("/activity", validate.activityList, operations.listActivity);
-router.get("/reports/download.csv", validate.reports, reports.downloadReports);
-router.get("/reports", validate.reports, reports.getReports);
+// Bookings page
+router.get("/bookings", listBookingsValidator, listBookings);
+router.get("/bookings/:id", bookingIdValidator, getBookingDetails);
 
 module.exports = router;

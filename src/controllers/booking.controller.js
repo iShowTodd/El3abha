@@ -5,10 +5,19 @@ const {
   uploadToCloudinary,
   deleteFromCloudinary,
 } = require("../utils/cloudinary");
+const {
+  getSlots,
+  getBookingTimes,
+  getPageStatus,
+  isSlotBlocked,
+} = require("../utils/bookingTime");
+const ApiFeatures = require("../utils/ApiFeatures");
 const db = require("../prismaClient");
 
 const Venue = db.orm.public.Venue;
 const Booking = db.orm.public.Booking;
+const Favorite = db.orm.public.Favorite;
+const BlockedSlot = db.orm.public.BlockedSlot;
 
 const DEPOSIT_PERCENT = 0.2; // player pays 20% now, the rest at the venue
 const ACTIVE_STATUSES = ["pending", "confirmed"]; // these statuses block a slot
@@ -16,41 +25,6 @@ const ACTIVE_STATUSES = ["pending", "confirmed"]; // these statuses block a slot
 // ---------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------
-
-// "18:30" -> 1110
-function toMinutes(time) {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-// 1110 -> "18:30"   (1500 -> "01:00", after midnight)
-function toTime(totalMinutes) {
-  const hours = Math.floor(totalMinutes / 60) % 24;
-  const minutes = totalMinutes % 60;
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-}
-
-// Builds every slot between opening and closing time.
-// Example: 16:00 -> 02:00 with 60 min = 16:00, 17:00, ... 01:00
-function getSlots(venue) {
-  const open = toMinutes(venue.openingTime);
-  let close = toMinutes(venue.closingTime);
-  if (close <= open) close += 24 * 60; // the venue closes after midnight
-
-  const slots = [];
-  for (
-    let start = open;
-    start + venue.bookingDuration <= close;
-    start += venue.bookingDuration
-  ) {
-    slots.push({
-      start, // minutes from the start of the day, used for the "past" check
-      startTime: toTime(start),
-      endTime: toTime(start + venue.bookingDuration),
-    });
-  }
-  return slots;
-}
 
 // true if this slot on this date has already started
 function isPastSlot(date, slot) {
@@ -81,30 +55,6 @@ function venueSummary(venue) {
 function hideInternalFields(booking) {
   const { receiptPublicId, ...rest } = booking;
   return rest;
-}
-
-// When does this booking start and end? (booking must include its venue)
-// A slot like 01:00 is after midnight, so it is on the next calendar day.
-function getBookingTimes(booking) {
-  const day = new Date(booking.date).toISOString().slice(0, 10); // "2026-12-12"
-  let startMinutes = toMinutes(booking.startTime);
-  let endMinutes = toMinutes(booking.endTime);
-  if (startMinutes < toMinutes(booking.venue.openingTime)) startMinutes += 24 * 60;
-  if (endMinutes <= startMinutes) endMinutes += 24 * 60;
-
-  const start = new Date(`${day}T00:00:00`);
-  start.setMinutes(startMinutes);
-  const end = new Date(`${day}T00:00:00`);
-  end.setMinutes(endMinutes);
-  return { start, end };
-}
-
-// The status shown on the "Booking History" page.
-// The database only has pending / confirmed / rejected / cancelled,
-// so a confirmed booking becomes "upcoming" or "completed" by its time.
-function getPageStatus(booking) {
-  if (booking.status !== "confirmed") return booking.status;
-  return getBookingTimes(booking).end < new Date() ? "completed" : "upcoming";
 }
 
 // A player can cancel a pending or confirmed booking that has not started yet
@@ -152,6 +102,12 @@ async function checkSlot(venueId, date, startTime) {
     throw new AppError("This time has already passed", 400);
   }
 
+  // the owner closed this time (maintenance, private event, ...)
+  const blocks = await BlockedSlot.where({ venueId: venue.id, date }).all();
+  if (isSlotBlocked(slot, blocks, venue)) {
+    throw new AppError("This time is not available", 409);
+  }
+
   const existing = await Booking.where({
     venueId: venue.id,
     date: new Date(date),
@@ -180,11 +136,15 @@ exports.getVenueSlots = async (req, res) => {
     .where((b) => b.status.in(ACTIVE_STATUSES))
     .all();
   const takenTimes = bookings.map((b) => b.startTime);
+  const blocks = await BlockedSlot.where({ venueId: venue.id, date }).all();
 
   const slots = getSlots(venue).map((slot) => ({
     startTime: slot.startTime,
     endTime: slot.endTime,
-    available: !takenTimes.includes(slot.startTime) && !isPastSlot(date, slot),
+    available:
+      !takenTimes.includes(slot.startTime) &&
+      !isPastSlot(date, slot) &&
+      !isSlotBlocked(slot, blocks, venue),
   }));
 
   return sendSuccess(res, { price: venue.hourlyPrice, slots }, "slots fetched");
@@ -294,15 +254,15 @@ exports.createBooking = async (req, res) => {
 };
 
 // ---------------------------------------------------------------
-// GET /bookings/my?status=upcoming&limit=7
+// GET /bookings/my?status=upcoming&sort=-date&page=1&limit=7
 // "Booking History" page: top cards, tab counts and the table
 // status: all | upcoming | pending | completed | cancelled | rejected
-// limit:  how many rows to return (leave it out for "View all")
+// filters: ?date[gte]=2026-12-01&date[lte]=2026-12-31  ?venue.sportCategory=football
+//          ?venue.city=cairo  ?totalPrice[lte]=800  ?search=arena (stadium name)
+// sort:    date, totalPrice, paid   (default -date = newest first)
+// fields:  ?fields=id,date,status
 // ---------------------------------------------------------------
 exports.getMyBookings = async (req, res) => {
-  const status = req.query.status || "all";
-  const limit = req.query.limit ? Number(req.query.limit) : null;
-
   const bookings = await Booking.where({ playerId: req.user.id })
     .include("venue", (venue) => venue.include("photos"))
     .all();
@@ -331,7 +291,17 @@ exports.getMyBookings = async (req, res) => {
       `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
     );
   const thisMonth = new Date().toLocaleDateString("en-CA").slice(0, 7); // "2026-12"
+
+  // "Favorite stadiums" card (same rule as the Favorites page: only bookable venues)
+  const favorites = await Favorite.where({ userId: req.user.id })
+    .include("venue")
+    .all();
+  const favoriteStadiums = favorites.filter(
+    (f) => f.venue.status === "approved" && f.venue.isActive,
+  ).length;
+
   const stats = {
+    favoriteStadiums,
     upcomingGames: upcoming.length,
     nextGame: upcoming[0] ? upcoming[0].date : null,
     gamesPlayed: counts.completed,
@@ -340,14 +310,27 @@ exports.getMyBookings = async (req, res) => {
     ).length,
   };
 
-  // the table
-  let list = status === "all" ? rows : rows.filter((r) => r.status === status);
-  if (limit) list = list.slice(0, limit);
+  // the table: tab + filters, sort, page and fields from the url
+  const { items, meta } = new ApiFeatures(rows, req.query)
+    .filter({
+      status: "exact",
+      date: "date",
+      totalPrice: "number",
+      "venue.sportCategory": "exact",
+      "venue.city": "text",
+    })
+    .search(["venue.name"])
+    .sort({ date: (r) => `${r.date} ${r.startTime}`, totalPrice: (r) => r.totalPrice, paid: (r) => r.paid }, "-date")
+    .paginate()
+    .selectFields()
+    .result();
 
   return sendSuccess(
     res,
-    { stats, counts, bookings: list },
+    { stats, counts, bookings: items },
     "bookings fetched",
+    200,
+    meta,
   );
 };
 
@@ -414,8 +397,10 @@ exports.cancelBooking = async (req, res) => {
 };
 
 // ---------------------------------------------------------------
-// GET /bookings/venue/:venueId?status=pending
+// GET /bookings/venue/:venueId?status=pending&date[gte]=2026-12-01&sort=-date&page=1
 // Owner (or admin) sees the bookings of one venue
+// filters: status, date, totalPrice, ?search= (name, phone or email on the booking)
+// sort:    date, createdAt, totalPrice   (default -date)
 // ---------------------------------------------------------------
 exports.getVenueBookings = async (req, res) => {
   const venue = await Venue.whereUnique({ id: Number(req.params.venueId) }).first();
@@ -424,18 +409,25 @@ exports.getVenueBookings = async (req, res) => {
     throw new AppError("You are not the owner of this venue", 403);
   }
 
-  const filter = { venueId: venue.id };
-  if (req.query.status) filter.status = req.query.status;
+  const bookings = await Booking.where({ venueId: venue.id }).all();
+  const rows = bookings.map((booking) => ({
+    ...hideInternalFields(booking),
+    date: new Date(booking.date).toISOString().slice(0, 10),
+  }));
 
-  const bookings = await Booking.where(filter)
-    .orderBy((b) => b.date.desc())
-    .all();
+  const { items, meta } = new ApiFeatures(rows, req.query)
+    .filter({ status: "exact", date: "date", totalPrice: "number" })
+    .search(["contactName", "contactPhone", "contactEmail"])
+    .sort({
+      date: (b) => `${b.date} ${b.startTime}`,
+      createdAt: (b) => b.createdAt,
+      totalPrice: (b) => b.totalPrice,
+    }, "-date")
+    .paginate()
+    .selectFields()
+    .result();
 
-  return sendSuccess(
-    res,
-    { bookings: bookings.map(hideInternalFields) },
-    "bookings fetched",
-  );
+  return sendSuccess(res, { bookings: items }, "bookings fetched", 200, meta);
 };
 
 // ---------------------------------------------------------------

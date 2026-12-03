@@ -6,6 +6,7 @@ const jwt = require("jsonwebtoken");
 const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
 const { sendEmail } = require("../utils/sendEmail");
+const { deleteFromCloudinary } = require("../utils/cloudinary");
 const db = require("../prismaClient");
 
 const User = db.orm.public.User;
@@ -83,6 +84,13 @@ exports.login = async (req, res, next) => {
     return next(new AppError("Invalid email or password", 401));
   }
 
+  // checked after the password, so only the real owner learns the account is suspended
+  if (!user.isActive) {
+    return next(
+      new AppError("Your account has been suspended. Please contact support.", 403),
+    );
+  }
+
   return sendAuthResponse(res, user, "User logged in successfully", 200);
 };
 
@@ -106,7 +114,7 @@ exports.refresh = async (req, res, next) => {
   }
 
   const user = await User.first({ id: payload.userId });
-  if (!user) {
+  if (!user || !user.isActive) {
     res.clearCookie(REFRESH_COOKIE, { path: refreshCookieOptions.path });
     return next(new AppError("Session is no longer valid", 401));
   }
@@ -278,6 +286,11 @@ exports.deleteMe = async (req, res, next) => {
   }
 
   await User.whereUnique({ id: user.id }).delete();
+
+  // the account is gone, so remove its profile picture from Cloudinary too
+  if (user.profilePicturePublicId) {
+    deleteFromCloudinary(user.profilePicturePublicId).catch(console.error);
+  }
 
   return res.status(204).send();
 };

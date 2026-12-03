@@ -5,8 +5,8 @@ const {
   deleteProfilePicture,
   getUserProfile,
   updateUserProfile,
-  deleteUserProfile,
 } = require("../controllers/user.controller");
+const { updateProfileValidator } = require("../validators/user.validator");
 
 const { changePassword, deleteMe } = require("../controllers/auth.controller");
 
@@ -18,8 +18,8 @@ const router = Router();
 router.use(protect);
 
 router.get("/profile", getUserProfile);
-router.patch("/profile", updateUserProfile);
-router.delete("/profile", deleteUserProfile);
+router.patch("/profile", updateProfileValidator, updateUserProfile);
+// to delete the account use DELETE /profile/deleteMe (it asks for the password)
 router.patch("/profile/changePassword", changePassword);
 router.delete("/profile/deleteMe", deleteMe);
 

@@ -1,6 +1,8 @@
 const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
 const { isUniqueViolation } = require("../utils/isUniqueViolation");
+const { getRating } = require("../utils/rating");
+const ApiFeatures = require("../utils/ApiFeatures");
 const db = require("../prismaClient");
 
 const Venue = db.orm.public.Venue;
@@ -16,6 +18,7 @@ function venueCard(venue) {
     neighborhood: venue.neighborhood,
     hourlyPrice: venue.hourlyPrice,
     imageUrl: venue.photos?.[0]?.imageUrl || null,
+    ...getRating(venue), // ★ 4.8 (124 reviews)
     isFavorite: true, // the filled heart
   };
 }
@@ -26,16 +29,20 @@ function isVisible(venue) {
 }
 
 // ---------------------------------------------------------------
-// GET /favorites?sport=football
+// GET /favorites?sport=football&sort=-rating&page=1&limit=10
 // Favorites page: tab counts + the stadium cards
+// filters: ?sport=football (the tabs)  ?city=cairo  ?hourlyPrice[lte]=800  ?rating[gte]=4
+//          ?search=arena (name, city or neighborhood)
+// sort:    name, hourlyPrice, rating, favoritedAt   (default -favoritedAt = last added first)
 // ---------------------------------------------------------------
 exports.getMyFavorites = async (req, res) => {
   const favorites = await Favorite.where({ userId: req.user.id })
-    .include("venue", (venue) => venue.include("photos"))
+    .include("venue", (venue) => venue.include("photos").include("reviews"))
     .orderBy((f) => f.createdAt.desc())
     .all();
 
-  const venues = favorites.map((f) => f.venue).filter(isVisible);
+  const visible = favorites.filter((f) => isVisible(f.venue));
+  const venues = visible.map((f) => f.venue);
 
   // numbers in the tabs: All favorites (4), Football (2) ...
   const counts = { all: venues.length };
@@ -43,14 +50,18 @@ exports.getMyFavorites = async (req, res) => {
     counts[venue.sportCategory] = (counts[venue.sportCategory] || 0) + 1;
   }
 
-  const { sport } = req.query;
-  const list = sport ? venues.filter((v) => v.sportCategory === sport) : venues;
+  const cards = visible.map((f) => ({ ...venueCard(f.venue), favoritedAt: f.createdAt }));
+  const query = { ...req.query, sportCategory: req.query.sport }; // ?sport= is the tab
 
-  return sendSuccess(
-    res,
-    { counts, favorites: list.map(venueCard) },
-    "favorites fetched",
-  );
+  const { items, meta } = new ApiFeatures(cards, query)
+    .filter({ sportCategory: "exact", city: "text", hourlyPrice: "number", rating: "number" })
+    .search(["name", "city", "neighborhood"])
+    .sort(["name", "hourlyPrice", "rating", "favoritedAt"], "-favoritedAt")
+    .paginate()
+    .selectFields()
+    .result();
+
+  return sendSuccess(res, { counts, favorites: items }, "favorites fetched", 200, meta);
 };
 
 // ---------------------------------------------------------------
