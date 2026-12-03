@@ -221,3 +221,41 @@ exports.resetPassword = async (req, res, next) => {
 
   return sendSuccess(res, null, "Password changed successfully", 200);
 };
+
+exports.changePassword = async (req, res, next) => {
+  const { currentPassword, newPassword, confirmNewPassword } = req.body;
+
+  if (!currentPassword || !newPassword || !confirmNewPassword) {
+    return next(new AppError("Please provide all password fields", 400));
+  }
+
+  const user = req.user;
+
+  const isMatch = await bcrypt.compare(currentPassword, user.password);
+  if (!isMatch) {
+    return next(new AppError("Current password is incorrect", 400));
+  }
+
+  if (newPassword !== confirmNewPassword) {
+    return next(new AppError("New passwords do not match", 400));
+  }
+
+  if (await bcrypt.compare(newPassword, user.password)) {
+    return next(
+      new AppError("New password must differ from the current one", 400),
+    );
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+  const updatedUser = await User.whereUnique({ id: user.id }).update({
+    password: hashedPassword,
+  });
+
+  return sendAuthResponse(
+    res,
+    updatedUser,
+    "Password changed successfully",
+    200,
+  );
+};

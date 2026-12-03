@@ -8,6 +8,8 @@ const {
   deleteUserProfile,
 } = require("../controllers/user.controller");
 
+const { changePassword } = require("../controllers/auth.controller");
+
 const { protect } = require("../middlewares/auth.middleware");
 const upload = require("../middlewares/upload.middleware");
 
@@ -18,6 +20,7 @@ router.use(protect);
 router.get("/profile", getUserProfile);
 router.patch("/profile", updateUserProfile);
 router.delete("/profile", deleteUserProfile);
+router.patch("/changePassword", changePassword);
 
 router.post(
   "/profile/picture",
