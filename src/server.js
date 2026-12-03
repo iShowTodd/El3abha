@@ -21,5 +21,11 @@ async function startServer() {
     process.exit(1);
   }
 }
+try {
+  const u = new URL(process.env.DATABASE_URL);
+  console.log("DB host:", u.hostname, "port:", u.port || "5432");
+} catch (e) {
+  console.log("DATABASE_URL missing or invalid:", process.env.DATABASE_URL);
+}
 
 startServer();
