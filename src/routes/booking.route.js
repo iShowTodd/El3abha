@@ -5,6 +5,7 @@ const upload = require("../middlewares/upload.middleware");
 
 const {
   getVenueSlots,
+  getCheckout,
   createBooking,
   getMyBookings,
   getVenueBookings,
@@ -14,26 +15,27 @@ const {
 const router = Router();
 
 router.get("/venues/:id/slots", protect, getVenueSlots);
+router.get("/checkout", protect, getCheckout);
 
 router.post(
-  "/bookings",
+  "/",
   protect,
   allowedTo("PLAYER"),
   upload.single("receipt"),
   createBooking,
 );
 
-router.get("/bookings/my", protect, allowedTo("PLAYER"), getMyBookings);
+router.get("/my", protect, allowedTo("PLAYER"), getMyBookings);
 
 router.get(
-  "/bookings/venue/:venueId",
+  "/venue/:venueId",
   protect,
   allowedTo("OWNER", "ADMIN"),
   getVenueBookings,
 );
 
 router.patch(
-  "/bookings/:id/status",
+  "/:id/status",
   protect,
   allowedTo("OWNER", "ADMIN"),
   updateBookingStatus,
