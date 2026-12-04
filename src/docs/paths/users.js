@@ -63,7 +63,7 @@ module.exports = {
           required: ["currentPassword", "newPassword", "confirmNewPassword"],
           properties: {
             currentPassword: { type: "string" },
-            newPassword: { type: "string" },
+            newPassword: { type: "string", minLength: 8, maxLength: 20, description: "Must contain a letter and a number" },
             confirmNewPassword: { type: "string" },
           },
         },
@@ -72,9 +72,11 @@ module.exports = {
       responses: {
         200: ok("Password changed", "Password changed successfully", { user: ex.user, token: ex.TOKEN }),
         400: fail("Bad input", {
-          missing: "Please provide all password fields",
-          wrongCurrent: "Current password is incorrect",
+          missing: "Current password is required, New password is required, Confirm new password is required",
+          weakPassword: "New password must contain a number",
+          length: "New password must be 8-20 characters",
           mismatch: "New passwords do not match",
+          wrongCurrent: "Current password is incorrect",
           same: "New password must differ from the current one",
         }),
         ...auth,

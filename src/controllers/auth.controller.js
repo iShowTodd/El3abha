@@ -130,14 +130,17 @@ exports.refresh = async (req, res, next) => {
 const createHash = (data) =>
   crypto.createHash("sha256").update(data).digest("hex");
 
+const FORGOT_PASSWORD_MESSAGE =
+  "If an account exists for this email, a reset code has been sent to it";
+
 exports.forgotPassword = async (req, res, next) => {
   const { email } = req.body;
   const user = await User.first({ email });
 
+  // same answer whether the email exists or not,
+  // so nobody can use this endpoint to find out who has an account
   if (!user) {
-    return next(
-      new AppError(`There is no user with this email: ${req.body.email}`, 404),
-    );
+    return sendSuccess(res, null, FORGOT_PASSWORD_MESSAGE, 200);
   }
 
   const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
@@ -159,7 +162,7 @@ exports.forgotPassword = async (req, res, next) => {
     return next(new AppError("Error sending the email. Try again later.", 500));
   }
 
-  return sendSuccess(res, null, "Reset code sent to your email", 200);
+  return sendSuccess(res, null, FORGOT_PASSWORD_MESSAGE, 200);
 };
 
 const RESET_COOKIE = "resetToken";

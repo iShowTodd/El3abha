@@ -61,6 +61,28 @@ exports.verifyResetCodeValidator = [
   validate,
 ];
 
+// PATCH /users/profile/changePassword -> the new password follows the signup rules
+exports.changePasswordValidator = [
+  body("currentPassword").notEmpty().withMessage("Current password is required"),
+  body("newPassword")
+    .notEmpty()
+    .withMessage("New password is required")
+    .bail()
+    .isLength({ min: 8, max: 20 })
+    .withMessage("New password must be 8-20 characters")
+    .matches(/[A-Za-z]/)
+    .withMessage("New password must contain a letter")
+    .matches(/\d/)
+    .withMessage("New password must contain a number"),
+  body("confirmNewPassword")
+    .notEmpty()
+    .withMessage("Confirm new password is required")
+    .bail()
+    .custom((value, { req }) => value === req.body.newPassword)
+    .withMessage("New passwords do not match"),
+  validate,
+];
+
 exports.resetPasswordValidator = [
   password,
   body("confirmPassword")

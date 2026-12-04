@@ -78,16 +78,16 @@ module.exports = {
     post: {
       tags,
       summary: "Send a 6-digit reset code by email",
-      description: "The code is valid for 10 minutes.",
+      description:
+        "The code is valid for 10 minutes. The answer is the same whether the email is registered or not, so it can't be used to find out who has an account.",
       security: [],
       requestBody: jsonBody(
         { type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } } },
         { email: "omar@example.com" },
       ),
       responses: {
-        200: ok("Code sent", "Reset code sent to your email", null),
+        200: ok("Code sent (or the email is not registered)", "If an account exists for this email, a reset code has been sent to it", null),
         400: fail("Validation error", { invalidEmail: "Invalid email address" }),
-        404: fail("No account with this email", "There is no user with this email: omar@example.com"),
         500: fail(
           "The email could not be sent (in development the message is \"Error sending the email. Try again later.\")",
           "Internal Server Error",

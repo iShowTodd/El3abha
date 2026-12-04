@@ -7,6 +7,7 @@ const {
   updateUserProfile,
 } = require("../controllers/user.controller");
 const { updateProfileValidator } = require("../validators/user.validator");
+const { changePasswordValidator } = require("../validators/auth.validator");
 
 const { changePassword, deleteMe } = require("../controllers/auth.controller");
 
@@ -20,7 +21,7 @@ router.use(protect);
 router.get("/profile", getUserProfile);
 router.patch("/profile", updateProfileValidator, updateUserProfile);
 // to delete the account use DELETE /profile/deleteMe (it asks for the password)
-router.patch("/profile/changePassword", changePassword);
+router.patch("/profile/changePassword", changePasswordValidator, changePassword);
 router.delete("/profile/deleteMe", deleteMe);
 
 router.post(
