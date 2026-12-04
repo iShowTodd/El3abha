@@ -110,7 +110,9 @@ exports.uploadProfilePicture = async (req, res, next) => {
 
   // the new picture is saved, now remove the old one from Cloudinary
   if (currentUser.profilePicturePublicId) {
-    await deleteFromCloudinary(currentUser.profilePicturePublicId).catch(console.error);
+    await deleteFromCloudinary(currentUser.profilePicturePublicId).catch(
+      console.error,
+    );
   }
 
   return sendSuccess(
@@ -145,10 +147,5 @@ exports.deleteProfilePicture = async (req, res, next) => {
     .select(...PUBLIC_USER_FIELDS)
     .update({ profilePicture: null, profilePicturePublicId: null });
 
-  return sendSuccess(
-    res,
-    { user: sanitizeUser(updatedUser) },
-    "Profile picture deleted successfully",
-    200,
-  );
+  return sendSuccess(res, null, "", 204);
 };

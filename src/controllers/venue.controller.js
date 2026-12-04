@@ -46,7 +46,13 @@ const VENUE_FILTERS = {
 // ?search=arena  -> name, city, neighborhood or street
 const VENUE_SEARCH = ["name", "city", "neighborhood", "streetAddress"];
 // ?sort=-rating,hourlyPrice
-const VENUE_SORTS = ["name", "hourlyPrice", "rating", "reviewsCount", "createdAt"];
+const VENUE_SORTS = [
+  "name",
+  "hourlyPrice",
+  "rating",
+  "reviewsCount",
+  "createdAt",
+];
 
 // filter -> search -> sort -> page -> fields, then send
 const sendVenueList = (req, res, venues, extraFilters = {}) => {
@@ -189,7 +195,10 @@ exports.getVenue = async (req, res, next) => {
 // GET /venues/my?status=pending&isActive=false&sort=name
 exports.getMyVenues = async (req, res, next) => {
   const venues = await loadVenues({ ownerId: req.user.id });
-  return sendVenueList(req, res, venues, { status: "exact", isActive: "boolean" });
+  return sendVenueList(req, res, venues, {
+    status: "exact",
+    isActive: "boolean",
+  });
 };
 
 exports.pauseVenue = async (req, res, next) => {
