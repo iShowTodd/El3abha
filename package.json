@@ -1,49 +1,15 @@
 {
-  "name": "el3abha",
-  "version": "1.0.0",
-  "description": "",
-  "main": "app.js",
-  "devDependencies": {
-    "@prisma/cli-engine": "^0.9.0",
-    "@types/node": "^26.6.5",
-    "prisma": "^8.0.0-rc.24"
-  },
+  "name": "el3abha-workspace",
+  "private": true,
+  "description": "Workspace root. The API lives in ./Backend; these scripts run it from here.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node --watch src/server.js",
-    "prod": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "build": "node src/server.js",
-    "contract:emit": "prisma contract emit",
-    "migrate": "prisma contract emit && prisma migration plan && prisma db migrate && prisma db sign",
-    "db:update": "prisma contract emit && prisma db update && prisma db sign"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/omar-gamal18/El3abha.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/omar-gamal18/El3abha/issues"
-  },
-  "homepage": "https://github.com/omar-gamal18/El3abha#readme",
-  "dependencies": {
-    "@prisma/client": "^7.10.1",
-    "@prisma/orm-postgres": "^8.0.0-rc.18",
-    "bcryptjs": "^3.0.3",
-    "cloudinary": "^2.11.0",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.8",
-    "express": "^5.3.0",
-    "express-validator": "^7.3.2",
-    "helmet": "^8.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "multer": "^2.5.0",
-    "resend": "^6.39.0",
-    "swagger-ui-express": "^5.0.1"
+    "postinstall": "npm install --prefix Backend",
+    "start": "npm run start --prefix Backend",
+    "dev": "npm run dev --prefix Backend",
+    "prod": "npm run prod --prefix Backend",
+    "build": "npm run build --prefix Backend",
+    "contract:emit": "npm run contract:emit --prefix Backend",
+    "migrate": "npm run migrate --prefix Backend",
+    "db:update": "npm run db:update --prefix Backend"
   }
 }
