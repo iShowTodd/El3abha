@@ -208,10 +208,6 @@ exports.pauseVenue = async (req, res, next) => {
     isActive: false,
   });
 
-  if (!venue) {
-    return next(new AppError("No venue found with that ID", 404));
-  }
-
   return sendSuccess(
     res,
     { data: { venue: pausedVenue } },
@@ -227,10 +223,6 @@ exports.resumeVenue = async (req, res, next) => {
     isActive: true,
   });
 
-  if (!venue) {
-    return next(new AppError("No venue found with that ID", 404));
-  }
-
   return sendSuccess(
     res,
     { data: { venue: resumedVenue } },
@@ -242,13 +234,10 @@ exports.resumeVenue = async (req, res, next) => {
 exports.deleteVenue = async (req, res, next) => {
   const venue = await findOwnedVenue(req);
 
-  const deletedVenue = await Venue.whereUnique({ id: venue.id }).delete();
+  await Venue.whereUnique({ id: venue.id }).delete();
 
-  if (!venue) {
-    return next(new AppError("No venue found with that ID", 404));
-  }
-
-  return sendSuccess(res, null, "", 204);
+  // 204 has no body
+  return res.status(204).send();
 };
 
 // GET /venues/admin/all?status=pending&ownerId=86
@@ -277,7 +266,7 @@ exports.approveVenue = async (req, res, next) => {
     return next(new AppError("No venue found with that ID", 404));
   }
 
-  return sendSuccess(res, { data: { venue } }, "Venue approved ", 200);
+  return sendSuccess(res, { data: { venue } }, "Venue approved", 200);
 };
 
 exports.rejectVenue = async (req, res, next) => {

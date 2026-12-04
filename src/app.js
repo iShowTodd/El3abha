@@ -2,8 +2,12 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
+const swaggerUi = require("swagger-ui-express");
 require("dotenv").config();
 
+const swaggerSpec = require("./docs/swagger");
+
+const AppError = require("./utils/apperr");
 const notFound = require("./middlewares/notFound.middleware");
 const errorHandler = require("./middlewares/errorHandler.middleware");
 const authRouter = require("./routes/auth.route");
@@ -17,6 +21,18 @@ const reviewRoutes = require("./routes/review.route");
 
 const app = express();
 
+// API docs (Swagger UI). Mounted before helmet() because its default
+// Content-Security-Policy blocks the Swagger UI page on plain http hosts.
+app.get("/api/v1/docs.json", (req, res) => res.json(swaggerSpec));
+app.use(
+  "/api/v1/docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    customSiteTitle: "El3abha API docs",
+    swaggerOptions: { persistAuthorization: true, withCredentials: true },
+  }),
+);
+
 app.use(helmet());
 
 app.set("trust proxy", 3);
@@ -25,14 +41,14 @@ const allowedOrigins = [
   "https://el3abha.apidog.io",
   "http://localhost:3000",
   "http://localhost:5000",
-  "https://el3abha.onrender.com/",
-  "http://el3abha.onrender.com/",
+  "https://el3abha.onrender.com",
+  "http://el3abha.onrender.com",
 ];
 
 const corsOptions = {
   origin: (origin, cb) => {
     if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-    cb(new Error("Not allowed by CORS"));
+    cb(new AppError("Not allowed by CORS", 403));
   },
   credentials: true,
 };

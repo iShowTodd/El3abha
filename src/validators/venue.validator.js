@@ -136,7 +136,9 @@ const image = body("image")
   .custom((_, { req }) => Boolean(req.file))
   .withMessage("A venue photo is required");
 
-const id = param("id").isInt({ min: 1 }).withMessage("Invalid venue ID");
+const id = param("id")
+  .isInt({ min: 1, max: 2147483647 }) // bigger ids crash the database query
+  .withMessage("Invalid venue ID");
 
 // where players send the deposit, e.g. "ahmed@instapay" or a phone number
 const instapayAddress = optionalField("instapayAddress")

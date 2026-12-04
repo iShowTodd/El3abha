@@ -15,6 +15,8 @@ exports.getFavoritesValidator = [
 
 // POST /favorites/:venueId  and  DELETE /favorites/:venueId
 exports.venueIdValidator = [
-  param("venueId").isInt({ min: 1 }).withMessage("Invalid venueId"),
+  param("venueId")
+    .isInt({ min: 1, max: 2147483647 }) // bigger ids crash the database query
+    .withMessage("Invalid venueId"),
   validate,
 ];

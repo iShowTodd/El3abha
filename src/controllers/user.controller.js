@@ -143,9 +143,11 @@ exports.deleteProfilePicture = async (req, res, next) => {
     }
   }
 
-  const updatedUser = await User.whereUnique({ id: req.user.id })
-    .select(...PUBLIC_USER_FIELDS)
-    .update({ profilePicture: null, profilePicturePublicId: null });
+  await User.whereUnique({ id: req.user.id }).update({
+    profilePicture: null,
+    profilePicturePublicId: null,
+  });
 
-  return sendSuccess(res, null, "", 204);
+  // 204 has no body
+  return res.status(204).send();
 };

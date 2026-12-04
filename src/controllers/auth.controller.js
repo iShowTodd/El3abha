@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 
 const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
+const { sanitizeUser } = require("../utils/sanitizeUser");
 const { sendEmail } = require("../utils/sendEmail");
 const { deleteFromCloudinary } = require("../utils/cloudinary");
 const db = require("../prismaClient");
@@ -35,11 +36,10 @@ const refreshCookieOptions = {
 const sendAuthResponse = (res, user, message, statusCode) => {
   res.cookie(REFRESH_COOKIE, signRefreshToken(user), refreshCookieOptions);
 
-  const { password, ...safeUser } = user;
-
+  // only the public fields (never the password or the reset tokens)
   return sendSuccess(
     res,
-    { user: safeUser, token: signAccessToken(user) },
+    { user: sanitizeUser(user), token: signAccessToken(user) },
     message,
     statusCode,
   );
@@ -122,7 +122,7 @@ exports.refresh = async (req, res, next) => {
   return sendSuccess(
     res,
     { token: signAccessToken(user) },
-    " token refreshed successfully",
+    "Token refreshed successfully",
     200,
   );
 };
@@ -280,9 +280,10 @@ exports.deleteMe = async (req, res, next) => {
     return next(new AppError("User not found", 404));
   }
 
+  // 400, not 401: a 401 tells the app the session expired and makes it call /auth/refresh
   const isMatch = await bcrypt.compare(currentPassword, user.password);
   if (!isMatch) {
-    return next(new AppError("Current password is incorrect", 401));
+    return next(new AppError("Current password is incorrect", 400));
   }
 
   await User.whereUnique({ id: user.id }).delete();
