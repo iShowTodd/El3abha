@@ -105,7 +105,7 @@ module.exports = {
         tags,
         summary: "Slot picker for one day",
         description: "Every slot of the day and whether it can be booked.",
-        security: bearer,
+        security: [],
         parameters: [pathId("id", "Venue id"), dateQuery()],
         responses: {
           200: ok("Slots", "slots fetched", {
@@ -121,7 +121,6 @@ module.exports = {
             noDate: "date is required, date must be YYYY-MM-DD",
             badDate: "date must be YYYY-MM-DD",
           }),
-          ...authErrors({ withRole: false }),
           404: fail("Venue missing, not approved or paused", "Venue not found"),
         },
       },

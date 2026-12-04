@@ -34,7 +34,7 @@ export default function useVerifyOtp() {
       setError(
         err.message === "INVALID_OTP"
           ? "Invalid code. Please try again."
-          : "Something went wrong. Please try again.",
+          : err.message,
       );
     } finally {
       setSubmitting(false);

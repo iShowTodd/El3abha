@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FavoritesContext } from "./FavoritesContext.js";
 import { useAuth } from "../Auth/AuthContext.js";
+import { useAlert } from "../Alert/AlertContext.js";
+import * as playerService from "../../services/playerService.js";
 
-import { mockFavoriteIds } from "../../Data/MockStadiums.js"; //API
-
-const userFavoritesStore = {
-  1: [...mockFavoriteIds],
-};
-
+// The ids of the stadiums the logged in player saved (GET /favorites)
 export function FavoritesProvider({ children }) {
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  const { showAlert } = useAlert();
+  const isPlayer = user?.role === "user";
+  const userId = isPlayer ? user.id : null;
 
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [loadedForUserId, setLoadedForUserId] = useState(null);
@@ -30,10 +29,9 @@ export function FavoritesProvider({ children }) {
         return;
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 150));
-
+      const ids = await playerService.getFavoriteIds().catch(() => []);
       if (active) {
-        setFavoriteIds([...(userFavoritesStore[userId] ?? [])]);
+        setFavoriteIds(ids);
         setLoadedForUserId(userId);
       }
     }
@@ -45,22 +43,27 @@ export function FavoritesProvider({ children }) {
     };
   }, [userId]);
 
+  // The heart turns on/off right away; if the server says no, it goes back.
   const toggleFavorite = useCallback(
     async (stadiumId) => {
       if (!userId) return;
 
-      const currentList = userFavoritesStore[userId] ?? [];
-      const alreadySaved = currentList.includes(stadiumId);
-      const nextList = alreadySaved
-        ? currentList.filter((id) => id !== stadiumId)
-        : [...currentList, stadiumId];
+      const alreadySaved = favoriteIds.includes(stadiumId);
+      setFavoriteIds((ids) =>
+        alreadySaved ? ids.filter((id) => id !== stadiumId) : [...ids, stadiumId],
+      );
 
-      userFavoritesStore[userId] = nextList;
-      setFavoriteIds(nextList);
-
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      try {
+        if (alreadySaved) await playerService.removeFavorite(stadiumId);
+        else await playerService.addFavorite(stadiumId);
+      } catch (error) {
+        setFavoriteIds((ids) =>
+          alreadySaved ? [...ids, stadiumId] : ids.filter((id) => id !== stadiumId),
+        );
+        showAlert(error.message, "error");
+      }
     },
-    [userId]
+    [userId, favoriteIds, showAlert]
   );
 
   const value = useMemo(

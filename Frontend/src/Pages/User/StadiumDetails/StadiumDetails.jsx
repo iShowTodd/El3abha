@@ -28,6 +28,10 @@ export default function StadiumDetails() {
     reviewsTotal,
     loadingMore,
     loadMoreReviews,
+    canWriteReview,
+    hasPlayedHere,
+    myReview,
+    handleSubmitReview,
     promptMessage,
     closePrompt,
     goToStadiums,
@@ -76,6 +80,7 @@ export default function StadiumDetails() {
           <aside className="flex flex-col gap-[16px] lg:col-start-2 lg:row-start-1">
             <BookingSection
               price={stadium.price}
+              duration={stadium.durationHours}
               date={date}
               onDateChange={setDate}
               slots={slots}
@@ -96,7 +101,7 @@ export default function StadiumDetails() {
             />
             <LocationCard
               name={stadium.name}
-              address={stadium.address}
+              address={[stadium.address, stadium.area, stadium.city].filter(Boolean).join(", ")}
               links={links}
             />
             <ReviewsCard
@@ -104,6 +109,10 @@ export default function StadiumDetails() {
               reviewsTotal={reviewsTotal}
               loadingMore={loadingMore}
               onLoadMore={loadMoreReviews}
+              canWriteReview={canWriteReview}
+              hasPlayedHere={hasPlayedHere}
+              myReview={myReview}
+              onSubmitReview={handleSubmitReview}
             />
           </div>
         </div>

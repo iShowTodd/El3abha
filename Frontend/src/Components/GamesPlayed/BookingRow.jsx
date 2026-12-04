@@ -7,9 +7,9 @@ export const TABLE_COLUMNS =
   "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.6fr)]";
 
 const ROW_ACTIONS = {
-  confirmed: ["details", "cancel"],
-  upcoming: ["details", "cancel"],
-  pending: ["details", "cancel"],
+  confirmed: ["details"],
+  upcoming: ["details"],
+  pending: ["details"],
   completed: ["again"],
   rejected: ["again"],
   cancelled: ["again"],
@@ -18,7 +18,6 @@ const ROW_ACTIONS = {
 export default function BookingRow({
   booking,
   onShowDetails,
-  onCancel,
   onBookAgain,
 }) {
   const { sport, date, start, end, status } = booking;
@@ -74,14 +73,6 @@ export default function BookingRow({
             title="Details"
             onClick={() => onShowDetails(booking)}
             others="h-[46px] justify-center px-[20px] rounded-[10px] border border-[#E2E8F0] text-[14px] font-bold text-[#17243B] hover:text-[#2563EB] transition-colors"
-          />
-        )}
-        {actions.includes("cancel") && (
-          <Button
-            type="button"
-            title="Cancel"
-            onClick={() => onCancel(booking)}
-            others="h-[46px] justify-center px-[20px] rounded-[10px] border border-[#C0353F] text-[14px] font-bold text-[#C0353F] hover:bg-[#C0353F] hover:text-white transition-colors"
           />
         )}
         {actions.includes("again") && (

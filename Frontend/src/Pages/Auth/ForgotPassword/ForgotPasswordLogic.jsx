@@ -27,7 +27,7 @@ export default function useForgotPassword() {
       setError(
         err.message === "NO_ACCOUNT"
           ? "No account found with this email"
-          : "Something went wrong. Please try again.",
+          : err.message,
       );
     } finally {
       setSubmitting(false);

@@ -2,16 +2,16 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOwnerData } from '../../../Context/Owner/OwnerDataContext.js';
 import StadiumCard from '../components/StadiumCard.jsx';
-import { Badge, Button, Card, CardTitle, DataTable, Field, Modal, Muted, PageHeading, SelectValue, TextInput } from '../components/ui.jsx';
+import { Badge, Button, Card, CardTitle, DataTable, Field, Modal, Muted, PageHeading, TextInput } from '../components/ui.jsx';
 import { useToast } from '../../../Context/Owner/ToastContext.js';
-import { monthOptions } from '../../../Data/ownerData.js';
 import { egp } from '../../../utils/ownerUtils.js';
 
 const TABS = [
   ['all', 'All'],
   ['active', 'Active'],
   ['pending', 'Pending'],
-  ['draft', 'Drafts'],
+  ['paused', 'Paused'],
+  ['rejected', 'Rejected'],
 ];
 
 export default function StadiumListings() {
@@ -19,11 +19,9 @@ export default function StadiumListings() {
   const navigate = useNavigate();
   const toast = useToast();
   const [q, setQ] = useState('');
-  const [month, setMonth] = useState('2026-10');
   const [tab, setTab] = useState('all');
   const [favorites, setFavorites] = useState(() => new Set());
   const [confirmPause, setConfirmPause] = useState(null);
-  const monthName = monthOptions.find((m) => m.value === month).name;
 
   const count = (key) => (key === 'all' ? stadiums.length : stadiums.filter((s) => s.status === key).length);
   const list = useMemo(() => {
@@ -42,14 +40,16 @@ export default function StadiumListings() {
       return next;
     });
 
-  const togglePause = async (s) => {
-    if (s.status === 'paused') {
-      await setStadiumStatus(s.id, 'active');
-      toast(`${s.name} is active again`);
-    } else {
-      setConfirmPause(s);
+  const changeStatus = async (s, status) => {
+    try {
+      await setStadiumStatus(s.id, status);
+      toast(status === 'paused' ? `${s.name} is paused` : `${s.name} is active again`);
+    } catch (e) {
+      toast(e.message, 'error');
     }
   };
+
+  const togglePause = (s) => (s.status === 'paused' ? changeStatus(s, 'active') : setConfirmPause(s));
 
   return (
     <>
@@ -60,14 +60,9 @@ export default function StadiumListings() {
       />
 
       <div className="flex w-full flex-col gap-[16px]">
-        <div className="flex w-full flex-col gap-[20px] sm:flex-row">
-          <Field label="Search  ⌄" className="min-w-0 flex-1">
-            <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your stadiums" />
-          </Field>
-          <Field label="Date range  ⌄" className="min-w-0 flex-1">
-            <SelectValue value={month} onChange={setMonth} options={monthOptions} suffix="" />
-          </Field>
-        </div>
+        <Field label="Search  ⌄" className="w-full">
+          <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your stadiums" />
+        </Field>
         <div className="flex flex-wrap gap-[8px]" role="group" aria-label="Filter by status">
           {TABS.map(([key, label]) => (
             <Badge key={key} as="button" type="button" tone={tab === key ? 'blue' : 'gray'} aria-pressed={tab === key} onClick={() => setTab(key)}>
@@ -99,15 +94,17 @@ export default function StadiumListings() {
         <CardTitle>Listing performance</CardTitle>
         <Muted>Only stadiums owned by {owner.name} are shown.</Muted>
         <DataTable
-          columns={['Stadium', `${monthName} bookings`, 'Rating', 'Hourly price', 'Controls']}
+          columns={['Stadium', 'Bookings this month', 'Rating', 'Hourly price', 'Controls']}
           empty="No stadiums to show."
           rows={list.map((s) => ({
             key: s.id,
             title: s.name,
-            parts: [s.bookingsByMonth?.[month] ?? 0, s.reviews ? `${Number(s.rating).toFixed(1)} (${s.reviews})` : 'New', egp(s.price)],
+            parts: [s.bookingsThisMonth, s.reviews ? `${Number(s.rating).toFixed(1)} (${s.reviews})` : 'New', egp(s.price)],
             actions: [
               { label: 'Edit', onClick: () => navigate(`/owner/stadium-editor/${s.id}`) },
-              { label: s.status === 'paused' ? 'Resume' : 'Pause', onClick: () => togglePause(s) },
+              ...(s.status === 'active' || s.status === 'paused'
+                ? [{ label: s.status === 'paused' ? 'Resume' : 'Pause', onClick: () => togglePause(s) }]
+                : []),
             ],
           }))}
         />
@@ -124,8 +121,7 @@ export default function StadiumListings() {
               <Button
                 variant="primary"
                 onClick={async () => {
-                  await setStadiumStatus(confirmPause.id, 'paused');
-                  toast(`${confirmPause.name} is paused`);
+                  await changeStatus(confirmPause, 'paused');
                   setConfirmPause(null);
                 }}
               >

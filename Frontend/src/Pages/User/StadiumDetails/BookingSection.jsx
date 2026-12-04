@@ -1,10 +1,10 @@
 import Button from "../../../Components/Button.jsx";
 import DateField from "../../../Components/Fields/DateField.jsx";
-import { formatHour, formatRange } from "../../../utils/bookingUtils.js";
+import { formatDuration, formatHour, formatRange } from "../../../utils/bookingUtils.js";
 
 import checkIcon from "../../../assets/icons/check.svg";
 
-export default function BookingSection({ price, date, onDateChange, slots, hour, onPickHour, slotsLoading, payment, onContinue }) {
+export default function BookingSection({ price, duration = 1, date, onDateChange, slots, hour, onPickHour, slotsLoading, payment, onContinue }) {
   return (
     <>
       <section className="rounded-[20px] border border-[#E2E8F0] bg-white p-[20px]">
@@ -69,7 +69,7 @@ export default function BookingSection({ price, date, onDateChange, slots, hour,
 
         {hour !== null && (
           <p className="mt-[16px] text-[13px] text-[#17243B]">
-            Selected: {formatRange(hour)} · 1 hour
+            Selected: {formatRange(hour, hour + duration)} · {formatDuration(hour, hour + duration)}
           </p>
         )}
 
@@ -98,8 +98,8 @@ export default function BookingSection({ price, date, onDateChange, slots, hour,
         <h3 className="text-[13px] font-bold text-[#2563EB]">Deposit policy</h3>
         <p className="mt-[8px] text-[14px] leading-[1.5] text-[#17243B]">
           You pay a deposit of EGP {payment.deposit} via InstaPay to confirm
-          your booking. The deposit is non-refundable. If you cancel at any
-          time, it is not returned.
+          your booking. The deposit is non-refundable, and bookings can't be
+          cancelled once submitted.
         </p>
       </div>
     </>

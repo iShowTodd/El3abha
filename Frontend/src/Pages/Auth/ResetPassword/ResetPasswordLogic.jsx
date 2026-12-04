@@ -36,7 +36,7 @@ export default function useResetPassword() {
         form:
           err.message === "INVALID_OTP"
             ? "Your code is no longer valid. Please request a new one."
-            : "Something went wrong. Please try again.",
+            : err.message,
       });
     } finally {
       setSubmitting(false);

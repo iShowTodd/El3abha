@@ -50,7 +50,7 @@ export default function useSignIn() {
         form:
           error.message === "INVALID_CREDENTIALS"
             ? "Incorrect email or password"
-            : "Something went wrong. Please try again.",
+            : error.message,
       });
     } finally {
       setSubmitting(false);

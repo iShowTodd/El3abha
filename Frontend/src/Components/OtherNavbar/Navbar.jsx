@@ -1,8 +1,7 @@
 import logo from "../../assets/icons/logo.png";
-import notificationIcon from "../../assets/icons/notifications.svg";
 import { useAuth } from "../../Context/Auth/AuthContext.js";
 
-export default function LargeNav({ navigationAction = null, notificationContent = null }) {
+export default function LargeNav({ navigationAction = null }) {
   const { user } = useAuth();
 
   return (
@@ -15,16 +14,6 @@ export default function LargeNav({ navigationAction = null, notificationContent 
       <span className="hidden md:block text-sm text-slate-500 truncate">
         {user?.name}
       </span>
-
-      <div className="col-start-3 flex items-center justify-self-end md:pr-[30px]">
-        {notificationContent ?? (
-          <img
-            className="size-[25px] object-contain"
-            alt="Notifications"
-            src={notificationIcon}
-          />
-        )}
-      </div>
     </header>
   );
 }

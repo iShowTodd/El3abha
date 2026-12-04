@@ -18,10 +18,6 @@ const emptyStateText = {
     title: "No completed games",
     text: "Once you've played a game, it'll show up here.",
   },
-  cancelled: {
-    title: "No cancelled games",
-    text: "Nice! All your bookings went ahead as planned.",
-  },
   rejected: {
     title: "No rejected games",
     text: "You don't have any rejected bookings.",

@@ -1,109 +1,252 @@
-import { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Upload } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Upload, X } from 'lucide-react';
 import { useOwnerData } from '../../../Context/Owner/OwnerDataContext.js';
+import useLoad from '../../../Hooks/useLoad.js';
+import * as ownerService from '../../../services/ownerService.js';
+import {
+  durationOptions,
+  facilityOptions,
+  pitchSizeOptions,
+  sportLabel,
+  sportOptions,
+  surfaceOptions,
+  timeOptions,
+} from '../../../api/catalog.js';
 import StadiumCard from '../components/StadiumCard.jsx';
-import { Badge, Button, Card, CardTitle, Field, Img, Modal, Muted, Notice, PageHeading, SelectValue, TextArea, TextInput } from '../components/ui.jsx';
+import { Badge, Button, Card, CardTitle, Field, Img, Modal, Muted, PageHeading, PageStatus, SelectValue, TextArea, TextInput } from '../components/ui.jsx';
 import { useToast } from '../../../Context/Owner/ToastContext.js';
-import { durationOptions, facilityOptions, pitchOptions, sportOptions, timeOptions } from '../../../Data/ownerData.js';
-import { cx, todayLong } from '../../../utils/ownerUtils.js';
+import { cx } from '../../../utils/ownerUtils.js';
 
+// The form uses the API field names, so saving needs no mapping.
 const BLANK = {
-  name: '', sport: 'Football', pitchType: pitchOptions[0], description: '', price: '', bookingDuration: '1 hour',
-  city: '', neighborhood: '', address: '', contact: '', mapNote: '', facilities: [], opening: '9:00 AM', closing: '12:00 AM', photos: [],
+  name: '', sportCategory: 'football', pitchSize: 'five_a_side', surface: 'artificial_turf', description: '',
+  hourlyPrice: '', bookingDuration: '60', city: '', neighborhood: '', streetAddress: '', contactPhone: '',
+  latitude: '', longitude: '', instapayAddress: '', facilities: [], openingTime: '16:00', closingTime: '00:00',
 };
+const STATUS_NAME = { active: 'Active', pending: 'Pending', paused: 'Paused', rejected: 'Not approved' };
 const STATUS_BADGE = {
   active: ['green', 'Active & approved'],
   pending: ['blue', 'Pending approval'],
-  draft: ['gray', 'Draft'],
   paused: ['gray', 'Paused'],
+  rejected: ['red', 'Not approved'],
 };
+const LOCATION_FIELDS = ['city', 'neighborhood', 'streetAddress', 'latitude', 'longitude'];
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PHOTO_MB = 5;
+const MAX_PHOTOS = 10;
+const EGYPT_MOBILE = /^(\+?20|0)?1[0125]\d{8}$/;
 
-// Re-mounts the form when the stadium in the URL changes.
-export default function StadiumEditor({ mode = 'edit' }) {
-  const { id } = useParams();
-  return <EditorForm key={mode === 'new' ? 'new' : id ?? 'first'} mode={mode} id={id} />;
+// a venue from GET /owners/venues/:id -> the form values
+function toForm(venue) {
+  const form = {};
+  for (const key of Object.keys(BLANK)) form[key] = venue[key] ?? BLANK[key];
+  form.hourlyPrice = String(venue.hourlyPrice);
+  form.bookingDuration = String(venue.bookingDuration);
+  form.latitude = venue.latitude ?? '';
+  form.longitude = venue.longitude ?? '';
+  return form;
 }
 
-function EditorForm({ mode, id }) {
-  const { owner, stadiums, saveStadium, setStadiumStatus } = useOwnerData();
+// the form values -> the request body (numbers as numbers, empty values left out)
+function toBody(f) {
+  const body = {
+    ...f,
+    contactPhone: f.contactPhone.replace(/[\s-]/g, ''),
+    hourlyPrice: Number(f.hourlyPrice),
+    bookingDuration: Number(f.bookingDuration),
+  };
+  for (const key of ['latitude', 'longitude', 'instapayAddress']) {
+    if (body[key] === '') delete body[key];
+    else if (key !== 'instapayAddress') body[key] = Number(body[key]);
+  }
+  return body;
+}
+
+function validate(f) {
+  const e = {};
+  const len = (value, min, max) => value.trim().length >= min && value.trim().length <= max;
+  if (!len(f.name, 2, 60)) e.name = 'Enter a name of 2 to 60 characters.';
+  if (!len(f.description, 10, 1000)) e.description = 'Describe the stadium in 10 to 1000 characters.';
+  if (!/^\d+$/.test(f.hourlyPrice) || Number(f.hourlyPrice) < 1 || Number(f.hourlyPrice) > 100000) e.hourlyPrice = 'Enter a whole price between 1 and 100000.';
+  if (!len(f.city, 2, 50)) e.city = 'Enter the city.';
+  if (!len(f.neighborhood, 2, 50)) e.neighborhood = 'Enter the neighborhood.';
+  if (!len(f.streetAddress, 5, 150)) e.streetAddress = 'Enter the street address (at least 5 characters).';
+  if (!EGYPT_MOBILE.test(f.contactPhone.replace(/[\s-]/g, ''))) e.contactPhone = 'Enter an Egyptian mobile number, e.g. 01012345678.';
+  if (!len(f.instapayAddress, 3, 100)) e.instapayAddress = 'Enter the InstaPay address or phone players send the deposit to.';
+  const lat = String(f.latitude).trim();
+  const lng = String(f.longitude).trim();
+  if (Boolean(lat) !== Boolean(lng)) e.location = 'Enter both latitude and longitude, or leave both empty.';
+  else if (lat && !(Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180)) e.location = 'Latitude must be -90 to 90 and longitude -180 to 180.';
+  if (f.openingTime === f.closingTime) e.hours = 'Opening and closing time must be different.';
+  return e;
+}
+
+// Checks the picked files. Returns { files, problem }
+function checkFiles(fileList, room) {
+  const files = [];
+  let problem = '';
+  for (const file of Array.from(fileList ?? [])) {
+    if (!PHOTO_TYPES.includes(file.type)) problem = 'Only JPG, PNG or WebP photos can be uploaded.';
+    else if (file.size > MAX_PHOTO_MB * 1024 * 1024) problem = `Each photo must be ${MAX_PHOTO_MB} MB or smaller.`;
+    else files.push(file);
+  }
+  if (files.length > room) {
+    problem = `A stadium can have ${MAX_PHOTOS} photos. You can add ${Math.max(room, 0)} more.`;
+    files.length = Math.max(room, 0);
+  }
+  return { files, problem };
+}
+
+export default function StadiumEditor({ mode = 'edit' }) {
+  const { id } = useParams();
+  const { stadiums } = useOwnerData();
+  if (mode === 'new') return <EditorForm key="new" />;
+  // "Add / edit stadium" in the menu opens the first stadium (or the empty form)
+  if (!id) return <Navigate replace to={stadiums[0] ? `/owner/stadium-editor/${stadiums[0].id}` : '/owner/stadium-editor/new'} />;
+  return <EditStadium key={id} id={id} />;
+}
+
+function EditStadium({ id }) {
+  const load = useCallback(() => ownerService.getStadium(id), [id]);
+  const { data: venue, error, reload } = useLoad(load);
+  if (!venue) return <PageStatus error={error} onRetry={reload} />;
+  return <EditorForm key={venue.updatedAt} venue={venue} reloadVenue={reload} />;
+}
+
+function EditorForm({ venue, reloadVenue }) {
+  const { owner, stadiums, refresh, setStadiumStatus } = useOwnerData();
   const navigate = useNavigate();
   const toast = useToast();
   const fileRef = useRef(null);
-  const isNew = mode === 'new';
-  const stadium = isNew ? null : stadiums.find((s) => s.id === id) ?? stadiums[0];
+  const isNew = !venue;
+  const status = venue?.status;
 
-  const [f, setF] = useState(() => (stadium ? { ...stadium, price: String(stadium.price) } : BLANK));
+  const [initial] = useState(() => (venue ? toForm(venue) : BLANK));
+  const [f, setF] = useState(initial);
+  const [newPhotos, setNewPhotos] = useState([]); // [{ file, url }] (new stadium only)
   const [errors, setErrors] = useState({});
   const [photoError, setPhotoError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
   const [confirmPause, setConfirmPause] = useState(false);
 
+  // free the preview URLs of the picked files when the page closes
+  const previewUrls = useRef([]);
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
   const set = (key) => (value) => setF((p) => ({ ...p, [key]: value }));
   const onText = (key) => (e) => set(key)(e.target.value);
-  const status = stadium?.status ?? 'draft';
   const [badgeTone, badgeLabel] = isNew ? ['gray', 'New listing'] : STATUS_BADGE[status];
-
-  const validate = () => {
-    const e = {};
-    if (!f.name.trim()) e.name = 'Enter the stadium name.';
-    if (!(Number(f.price) > 0)) e.price = 'Enter an hourly price above 0.';
-    if (!f.city.trim()) e.city = 'Enter the city.';
-    if (!f.neighborhood.trim()) e.neighborhood = 'Enter the neighborhood.';
-    if (!f.address.trim()) e.address = 'Enter the street address.';
-    if (!/^\+?[0-9\s-]{8,}$/.test(f.contact.trim())) e.contact = 'Enter a valid phone number.';
-    if (f.opening === f.closing) e.hours = 'Opening and closing time must be different.';
-    if (isNew && f.photos.length === 0) e.photos = 'Add at least one photo.';
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
+  const photos = isNew ? newPhotos.map((p, i) => ({ id: i, imageUrl: p.url })) : venue.photos;
 
   const onSave = async () => {
-    if (!validate()) return;
-    setSaving(true);
+    const e = validate(f);
+    if (isNew && newPhotos.length === 0) e.photos = 'Add at least one photo.';
+    setErrors(e);
+    if (Object.keys(e).length) return toast('Check the highlighted fields.', 'error');
+
+    setBusy(true);
     try {
-      await saveStadium({ ...f, id: stadium?.id, price: Number(f.price), lastSaved: todayLong() });
       if (isNew) {
+        await ownerService.createStadium(toBody(f), newPhotos.map((p) => p.file));
         toast('Stadium submitted. It stays pending until an admin approves it.');
+        refresh();
         navigate('/owner/stadiums');
-      } else {
-        toast('Changes saved');
+        return;
       }
+      // send only what changed
+      const body = toBody(f);
+      const before = toBody(initial);
+      const changes = Object.fromEntries(Object.entries(body).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])));
+      if (Object.keys(changes).length === 0) return toast('Nothing changed yet.', 'info');
+      await ownerService.updateStadium(venue.id, changes);
+      const review = status === 'rejected' || (status !== 'pending' && LOCATION_FIELDS.some((k) => k in changes));
+      toast(review ? 'Saved and sent to the admin for review.' : 'Changes saved');
+      refresh();
+      reloadVenue(); // shows the new "last saved" time
+    } catch (err) {
+      toast(err.message, 'error');
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
-  const onFiles = (e) => {
-    const added = [];
-    let problem = '';
-    for (const file of Array.from(e.target.files ?? [])) {
-      if (!['image/jpeg', 'image/png'].includes(file.type)) problem = 'Only JPG or PNG files can be uploaded.';
-      else if (file.size > 10 * 1024 * 1024) problem = 'Each photo must be 10 MB or smaller.';
-      else added.push(URL.createObjectURL(file));
-    }
-    setPhotoError(problem);
-    if (added.length) {
-      setF((p) => ({ ...p, photos: [...p.photos, ...added] }));
-      setErrors((p) => ({ ...p, photos: undefined }));
-    }
+  const onFiles = async (e) => {
+    const { files, problem } = checkFiles(e.target.files, MAX_PHOTOS - photos.length);
     e.target.value = '';
-  };
-
-  const toggleFacility = (name) =>
-    setF((p) => ({ ...p, facilities: p.facilities.includes(name) ? p.facilities.filter((x) => x !== name) : [...p.facilities, name] }));
-
-  const onPause = async () => {
-    if (status === 'paused') {
-      await setStadiumStatus(stadium.id, 'active');
-      toast(`${stadium.name} is active again`);
-    } else {
-      setConfirmPause(true);
+    setPhotoError(problem);
+    if (!files.length) return;
+    if (isNew) {
+      const added = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+      previewUrls.current.push(...added.map((p) => p.url));
+      setNewPhotos((p) => [...p, ...added]);
+      setErrors((p) => ({ ...p, photos: undefined }));
+      return;
+    }
+    setBusy(true);
+    try {
+      await ownerService.addPhotos(venue.id, files);
+      toast(files.length > 1 ? 'Photos added' : 'Photo added');
+      refresh();
+      reloadVenue();
+    } catch (err) {
+      setPhotoError(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const [cover, ...others] = f.photos;
+  const removePhoto = async (photo) => {
+    if (isNew) return setNewPhotos((p) => p.filter((_, i) => i !== photo.id));
+    setBusy(true);
+    try {
+      await ownerService.deletePhoto(venue.id, photo.id);
+      toast('Photo removed');
+      refresh();
+      reloadVenue();
+    } catch (err) {
+      setPhotoError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // new stadium only: move a picked photo to the front so it becomes the cover
+  const makeCover = (photo) =>
+    setNewPhotos((p) => [p[photo.id], ...p.filter((_, i) => i !== photo.id)]);
+
+  const toggleFacility = (value) =>
+    setF((p) => ({ ...p, facilities: p.facilities.includes(value) ? p.facilities.filter((x) => x !== value) : [...p.facilities, value] }));
+
+  const changeStatus = async (next) => {
+    try {
+      await setStadiumStatus(venue.id, next);
+      toast(next === 'paused' ? `${venue.name} is paused` : `${venue.name} is active again`);
+      reloadVenue();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const [cover, ...others] = photos;
+
+  // unsaved edits in the form (photos of an existing stadium are saved right away)
+  const isDirty = JSON.stringify(f) !== JSON.stringify(initial) || newPhotos.length > 0;
+
+  // open another stadium (by id) or the empty form ('new')
+  const goTo = (target) => {
+    if (target === (isNew ? 'new' : String(venue.id))) return;
+    if (isDirty && !window.confirm('You have unsaved changes. Leave this stadium without saving?')) return;
+    navigate(`/owner/stadium-editor/${target}`);
+  };
+  const pickerOptions = [
+    ...stadiums.map((s) => ({ value: String(s.id), label: `${s.name} · ${STATUS_NAME[s.status] ?? s.status}` })),
+    { value: 'new', label: '+ Add a new stadium' },
+  ];
 
   return (
     <>
@@ -112,7 +255,21 @@ function EditorForm({ mode, id }) {
         subtitle={
           isNew
             ? 'Add the details players will see. New venues stay pending until an admin approves them.'
-            : `Editing ${stadium.name} · Last saved ${stadium.lastSaved}`
+            : `Editing ${venue.name} · Last saved ${new Date(venue.updatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`
+        }
+        action={
+          stadiums.length > 0 && (
+            <label className="flex w-full shrink-0 flex-col gap-[6px] sm:w-[300px]">
+              <span className="text-[12px] font-bold text-[#64748B]">Choose a stadium to edit</span>
+              <SelectValue
+                value={isNew ? 'new' : String(venue.id)}
+                onChange={goTo}
+                options={pickerOptions}
+                aria-label="Choose a stadium to edit"
+                className="w-full truncate rounded-[10px] border border-[#E2E8F0] bg-white px-[14px] py-[10px] text-[14px] font-bold text-[#17243B]"
+              />
+            </label>
+          )
         }
       />
 
@@ -125,18 +282,21 @@ function EditorForm({ mode, id }) {
             </Field>
             <div className="flex w-full flex-col gap-[20px] sm:flex-row">
               <Field label="Sport category" className="min-w-0 flex-1">
-                <SelectValue value={f.sport} onChange={set('sport')} options={sportOptions} />
+                <SelectValue value={f.sportCategory} onChange={set('sportCategory')} options={sportOptions} />
               </Field>
-              <Field label="Pitch type" className="min-w-0 flex-1">
-                <SelectValue value={f.pitchType} onChange={set('pitchType')} options={pitchOptions} />
+              <Field label="Pitch size" className="min-w-0 flex-1">
+                <SelectValue value={f.pitchSize} onChange={set('pitchSize')} options={pitchSizeOptions} />
+              </Field>
+              <Field label="Surface" className="min-w-0 flex-1">
+                <SelectValue value={f.surface} onChange={set('surface')} options={surfaceOptions} />
               </Field>
             </div>
-            <Field label="Description" className="w-full">
+            <Field label="Description" error={errors.description} className="w-full">
               <TextArea value={f.description} onChange={onText('description')} />
             </Field>
             <div className="flex w-full flex-col gap-[20px] sm:flex-row">
-              <Field label="Hourly price (EGP)" error={errors.price} className="min-w-0 flex-1">
-                <TextInput inputMode="numeric" value={f.price} onChange={onText('price')} />
+              <Field label="Hourly price (EGP)" error={errors.hourlyPrice} className="min-w-0 flex-1">
+                <TextInput inputMode="numeric" value={f.hourlyPrice} onChange={onText('hourlyPrice')} />
               </Field>
               <Field label="Booking duration" className="min-w-0 flex-1">
                 <SelectValue value={f.bookingDuration} onChange={set('bookingDuration')} options={durationOptions} />
@@ -154,37 +314,48 @@ function EditorForm({ mode, id }) {
                 <TextInput value={f.neighborhood} onChange={onText('neighborhood')} />
               </Field>
             </div>
-            <Field label="Street address" error={errors.address} className="w-full">
-              <TextInput value={f.address} onChange={onText('address')} />
+            <Field label="Street address" error={errors.streetAddress} className="w-full">
+              <TextInput value={f.streetAddress} onChange={onText('streetAddress')} />
             </Field>
-            <Field label="Venue contact" error={errors.contact} className="w-full">
-              <TextInput type="tel" value={f.contact} onChange={onText('contact')} />
+            <Field label="Venue contact" error={errors.contactPhone} className="w-full">
+              <TextInput type="tel" value={f.contactPhone} onChange={onText('contactPhone')} placeholder="01012345678" />
             </Field>
-            <Field label="Map location" className="w-full">
-              <TextInput value={f.mapNote} onChange={onText('mapNote')} placeholder="Search for a place or paste a map link" />
-              <span className="w-full text-[11px] text-[#64748B]">Update the map pin to help players find your entrance.</span>
+            <Field as="div" label="Map location (optional)" error={errors.location} className="w-full">
+              <span className="flex w-full gap-[12px]">
+                <TextInput inputMode="decimal" aria-label="Latitude" value={f.latitude} onChange={onText('latitude')} placeholder="Latitude, e.g. 30.0444" />
+                <TextInput inputMode="decimal" aria-label="Longitude" value={f.longitude} onChange={onText('longitude')} placeholder="Longitude, e.g. 31.2357" />
+              </span>
+              <span className="w-full text-[11px] text-[#64748B]">In Google Maps, right-click your entrance and copy the two numbers.</span>
+            </Field>
+          </Card>
+
+          <Card className="w-full">
+            <CardTitle>Payment</CardTitle>
+            <Field label="InstaPay address" error={errors.instapayAddress} className="w-full">
+              <TextInput value={f.instapayAddress} onChange={onText('instapayAddress')} placeholder="yourname@instapay or 01012345678" />
+              <span className="w-full text-[11px] text-[#64748B]">Players send the booking deposit here and upload the receipt. The rest is paid at the venue.</span>
             </Field>
           </Card>
 
           <Card className="w-full">
             <CardTitle>Facilities</CardTitle>
             <div className="flex flex-wrap gap-[10px]" role="group" aria-label="Facilities">
-              {facilityOptions.map((name) => {
-                const on = f.facilities.includes(name);
+              {facilityOptions.map(({ value, label }) => {
+                const on = f.facilities.includes(value);
                 return (
-                  <Badge key={name} as="button" type="button" tone={on ? 'blue' : 'gray'} aria-pressed={on} onClick={() => toggleFacility(name)}>
+                  <Badge key={value} as="button" type="button" tone={on ? 'blue' : 'gray'} aria-pressed={on} onClick={() => toggleFacility(value)}>
                     {on ? '✓ ' : ''}
-                    {name}
+                    {label}
                   </Badge>
                 );
               })}
             </div>
             <div className="flex w-full flex-col gap-[20px] sm:flex-row">
               <Field label="Opening time" error={errors.hours} className="min-w-0 flex-1">
-                <SelectValue value={f.opening} onChange={set('opening')} options={timeOptions} suffix="" />
+                <SelectValue value={f.openingTime} onChange={set('openingTime')} options={timeOptions} suffix="" />
               </Field>
               <Field label="Closing time" className="min-w-0 flex-1">
-                <SelectValue value={f.closing} onChange={set('closing')} options={timeOptions} suffix="" />
+                <SelectValue value={f.closingTime} onChange={set('closingTime')} options={timeOptions} suffix="" />
               </Field>
             </div>
           </Card>
@@ -193,46 +364,73 @@ function EditorForm({ mode, id }) {
         <div className="flex w-full shrink-0 flex-col gap-[24px] xl:w-[330px]">
           <Card className="w-full">
             <CardTitle>Stadium photos</CardTitle>
-            <Muted>{f.photos.length} images · First image is your cover</Muted>
+            <Muted>
+              {photos.length} {photos.length === 1 ? 'image' : 'images'} · The first image is your cover
+              {isNew && photos.length > 1 && ' · Pick another one with "Make cover"'}
+            </Muted>
             {cover ? (
-              <Img src={cover} alt="Cover photo" className="h-[190px] w-full rounded-[16px] object-cover" />
+              <Photo key={isNew ? cover.imageUrl : cover.id} photo={cover} alt="Cover photo" className="h-[190px] w-full" onRemove={photos.length > 1 || isNew ? removePhoto : null} disabled={busy} />
             ) : (
               <div className="flex h-[190px] w-full items-center justify-center rounded-[16px] bg-[#F5F7FB] text-[13px] text-[#64748B]">No photos yet</div>
             )}
             {others.length > 0 && (
-              <div className="flex w-full gap-[12px]">
-                {others.slice(0, 2).map((src, i) => (
-                  <Img key={i} src={src} alt={`Photo ${i + 2}`} className="h-[85px] min-w-0 flex-1 rounded-[16px] object-cover" />
+              <div className="grid w-full grid-cols-3 gap-[12px]">
+                {others.map((photo, i) => (
+                  <Photo
+                    key={isNew ? photo.imageUrl : photo.id}
+                    photo={photo}
+                    alt={`Photo ${i + 2}`}
+                    className="h-[85px] w-full"
+                    onRemove={removePhoto}
+                    onMakeCover={isNew ? makeCover : null}
+                    disabled={busy}
+                  />
                 ))}
               </div>
             )}
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png" multiple hidden onChange={onFiles} />
-            <Button className="w-full" onClick={() => fileRef.current?.click()}>
+            <input ref={fileRef} type="file" accept={PHOTO_TYPES.join(',')} multiple hidden onChange={onFiles} />
+            <Button className="w-full" disabled={busy || photos.length >= MAX_PHOTOS} onClick={() => fileRef.current?.click()}>
               <Upload size={18} strokeWidth={1.75} />
               Upload photos
             </Button>
             {(photoError || errors.photos) && (
               <p role="alert" className="w-full text-[12px] text-[#C0353F]">{photoError || errors.photos}</p>
             )}
-            <p className="w-full text-[12px] text-[#64748B]">JPG or PNG · Up to 10 MB each · Drag to reorder</p>
+            <p className="w-full text-[12px] text-[#64748B]">
+              JPG, PNG or WebP · Up to {MAX_PHOTO_MB} MB each · Up to {MAX_PHOTOS} photos{!isNew && ' · Changes are saved right away'}
+            </p>
           </Card>
 
           <Card className="w-full">
             <CardTitle>Publishing</CardTitle>
             <Badge tone={badgeTone}>{badgeLabel}</Badge>
-            <Muted>Owner: {owner.name}. Changes to location or photos may require another approval.</Muted>
-            <Button variant="primary" className="w-full" disabled={saving} onClick={onSave}>
-              {saving ? 'Saving…' : isNew ? 'Submit for approval' : 'Save changes'}
+            {status === 'rejected' && venue.rejectionReason && <p className="w-full text-[13px] text-[#C0353F]">Reason: {venue.rejectionReason}</p>}
+            <Muted>Owner: {owner.name}. Changing the location (or saving a rejected stadium) sends it to the admin again.</Muted>
+            <Button variant="primary" className="w-full" disabled={busy} onClick={onSave}>
+              {busy ? 'Saving…' : isNew || status === 'rejected' ? 'Submit for approval' : 'Save changes'}
             </Button>
             <Button className="w-full" onClick={() => setPreview(true)}>Preview listing</Button>
-            {!isNew && (
-              <button type="button" onClick={onPause} className={cx('w-full text-left text-[12px] text-[#C0353F] hover:underline')}>
+            {(status === 'active' || status === 'paused') && (
+              <button
+                type="button"
+                onClick={() => (status === 'paused' ? changeStatus('active') : setConfirmPause(true))}
+                className={cx('w-full text-left text-[12px] text-[#C0353F] hover:underline')}
+              >
                 {status === 'paused' ? 'Resume this stadium' : 'Pause this stadium'}
               </button>
             )}
           </Card>
 
-          <Notice title="Adding a new stadium?">Use Add stadium from your listings. New venues stay pending until an admin approves them.</Notice>
+          {!isNew && (
+            <button
+              type="button"
+              onClick={() => goTo('new')}
+              className="w-full rounded-[10px] bg-[#EFF6FF] p-[18px] text-left text-[13px] text-[#17243B] transition-colors hover:bg-[#DBEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+            >
+              <span className="mb-[16px] block font-bold text-[#2563EB]">Adding a new stadium? →</span>
+              <span className="block">Click here to open an empty form. New venues stay pending until an admin approves them.</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -240,14 +438,24 @@ function EditorForm({ mode, id }) {
         <Modal title="Listing preview" onClose={() => setPreview(false)} footer={<Button onClick={() => setPreview(false)}>Close</Button>}>
           <StadiumCard
             readOnly
-            stadium={{ ...f, price: Number(f.price) || 0, status: isNew ? 'pending' : status, rating: stadium?.rating ?? 0, reviews: stadium?.reviews ?? 0, name: f.name || 'Your stadium name' }}
+            stadium={{
+              name: f.name || 'Your stadium name',
+              sport: sportLabel(f.sportCategory),
+              neighborhood: f.neighborhood,
+              city: f.city,
+              price: Number(f.hourlyPrice) || 0,
+              status: isNew ? 'pending' : status,
+              rating: venue?.rating ?? 0,
+              reviews: venue?.reviewsCount ?? 0,
+              cardImage: cover?.imageUrl,
+            }}
           />
         </Modal>
       )}
 
       {confirmPause && (
         <Modal
-          title={`Pause ${stadium.name}?`}
+          title={`Pause ${venue.name}?`}
           onClose={() => setConfirmPause(false)}
           footer={
             <>
@@ -255,9 +463,8 @@ function EditorForm({ mode, id }) {
               <Button
                 variant="primary"
                 onClick={async () => {
-                  await setStadiumStatus(stadium.id, 'paused');
-                  toast(`${stadium.name} is paused`);
                   setConfirmPause(false);
+                  await changeStatus('paused');
                 }}
               >
                 Pause stadium
@@ -269,5 +476,34 @@ function EditorForm({ mode, id }) {
         </Modal>
       )}
     </>
+  );
+}
+
+function Photo({ photo, alt, className, onRemove, onMakeCover, disabled }) {
+  return (
+    <div className="relative">
+      <Img src={photo.imageUrl} alt={alt} className={cx('rounded-[16px] object-cover', className)} />
+      {onRemove && (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={`Remove ${alt.toLowerCase()}`}
+          onClick={() => onRemove(photo)}
+          className="absolute right-[6px] top-[6px] flex size-[24px] items-center justify-center rounded-full bg-white text-[#17243B] shadow disabled:opacity-50"
+        >
+          <X size={14} />
+        </button>
+      )}
+      {onMakeCover && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onMakeCover(photo)}
+          className="absolute inset-x-[6px] bottom-[6px] rounded-[8px] bg-white/90 py-[2px] text-[11px] font-bold text-[#2563EB] shadow hover:bg-white disabled:opacity-50"
+        >
+          Make cover
+        </button>
+      )}
+    </div>
   );
 }

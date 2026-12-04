@@ -21,12 +21,12 @@ const {
   getVenueBookings,
   updateBookingStatus,
   getBookingDetails,
-  // cancelBooking,
 } = require("../controllers/booking.controller");
 
 const router = Router();
 // Done
-router.get("/venues/:id/slots", protect, getSlotsValidator, getVenueSlots);
+// public: guests can see free times before signing in
+router.get("/venues/:id/slots", getSlotsValidator, getVenueSlots);
 
 // Done
 router.get("/checkout", protect, checkoutValidator, getCheckout);
@@ -71,14 +71,5 @@ router.patch(
 // "Details" button (keep it after /my so "my" is not read as an id)
 // Done
 router.get("/:id", protect, bookingIdValidator, getBookingDetails);
-
-// "Cancel" button
-// router.patch(
-//   "/:id/cancel",
-//   protect,
-//   allowedTo("PLAYER"),
-//   bookingIdValidator,
-//   cancelBooking,
-// );
 
 module.exports = router;

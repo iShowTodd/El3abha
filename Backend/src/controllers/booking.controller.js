@@ -7,7 +7,6 @@ const {
 } = require("../utils/cloudinary");
 const {
   getSlots,
-  getBookingTimes,
   getPageStatus,
   isSlotBlocked,
 } = require("../utils/bookingTime");
@@ -46,6 +45,9 @@ function venueSummary(venue) {
     name: venue.name,
     city: venue.city,
     neighborhood: venue.neighborhood,
+    streetAddress: venue.streetAddress,
+    latitude: venue.latitude ?? null,
+    longitude: venue.longitude ?? null,
     sportCategory: venue.sportCategory,
     imageUrl: venue.photos?.[0]?.imageUrl || null,
   };
@@ -55,14 +57,6 @@ function venueSummary(venue) {
 function hideInternalFields(booking) {
   const { receiptPublicId, ...rest } = booking;
   return rest;
-}
-
-// A player can cancel a pending or confirmed booking that has not started yet
-function canCancel(booking) {
-  return (
-    ACTIVE_STATUSES.includes(booking.status) &&
-    getBookingTimes(booking).start > new Date()
-  );
 }
 
 // One row of the "Games played" table
@@ -76,7 +70,6 @@ function historyRow(booking) {
     paid: booking.depositPaid,
     totalPrice: booking.totalPrice,
     status: getPageStatus(booking),
-    canCancel: canCancel(booking),
   };
 }
 
@@ -211,7 +204,7 @@ exports.createBooking = async (req, res) => {
   const receipt = await uploadToCloudinary(req.file.buffer, "receipts");
 
   try {
-    // a rejected / cancelled booking still holds this slot in the table, remove it
+    // a rejected booking still holds this slot in the table, remove it
     if (existing) {
       await Booking.whereUnique({ id: existing.id }).delete();
       deleteFromCloudinary(existing.receiptPublicId).catch(console.error);
@@ -364,35 +357,6 @@ exports.getBookingDetails = async (req, res) => {
       },
     },
     "booking fetched",
-  );
-};
-
-// ---------------------------------------------------------------
-// PATCH /bookings/:id/cancel
-// "Cancel" button. Only the player who booked, and only before it starts.
-// ---------------------------------------------------------------
-exports.cancelBooking = async (req, res) => {
-  const booking = await Booking.whereUnique({ id: Number(req.params.id) })
-    .include("venue")
-    .first();
-  if (!booking || booking.playerId !== req.user.id) {
-    throw new AppError("Booking not found", 404);
-  }
-  if (!canCancel(booking)) {
-    throw new AppError(
-      `This booking can't be cancelled (it is ${getPageStatus(booking)})`,
-      409,
-    );
-  }
-
-  const updated = await Booking.whereUnique({ id: booking.id }).update({
-    status: "cancelled",
-  });
-
-  return sendSuccess(
-    res,
-    { booking: hideInternalFields(updated) },
-    "booking cancelled",
   );
 };
 

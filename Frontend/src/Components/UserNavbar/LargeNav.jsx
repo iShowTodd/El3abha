@@ -4,7 +4,6 @@ import ProfileCard from "./ProfileCard.jsx";
 import Button from "../Button.jsx";
 
 import logo from "../../assets/icons/logo.png";
-import notificationIcon from "../../assets/icons/notifications.svg";
 import signOutIcon from "../../assets/icons/sign out.png";
 
 export default function LargeNav({ pages, user, menuOpen, menuRef, onToggleMenu, onGoTo, onSignOut }) {
@@ -37,11 +36,6 @@ export default function LargeNav({ pages, user, menuOpen, menuRef, onToggleMenu,
       <div className="flex items-center pr-[30px]">
         {user ? (
           <div ref={menuRef} className="relative flex items-center gap-[12px]">
-            <img
-              className="size-[25px] object-contain"
-              src={notificationIcon}
-            />
-
             <Button
               onClick={onToggleMenu}
               aria-expanded={menuOpen}

@@ -25,6 +25,7 @@ const paths = {
   ...require("./paths/reviews"),
   ...require("./paths/owners"),
   ...require("./paths/admins"),
+  ...require("./paths/contact"),
 };
 
 // every endpoint can answer 500 (unless it already documents its own 500)
@@ -69,6 +70,7 @@ const spec = {
     { name: "Reviews", description: "Venue reviews" },
     { name: "Owner dashboard", description: "Every route needs an OWNER" },
     { name: "Admin dashboard", description: "Every route needs an ADMIN" },
+    { name: "Contact", description: "Contact us form" },
   ],
   security: [{ bearerAuth: [] }],
   paths,

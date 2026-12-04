@@ -1,50 +1,52 @@
 import { useState } from "react";
-import { getUsersOwnersData } from "../../../services/adminService.js";
+import useLoad from "../../../Hooks/useLoad.js";
+import { getAccounts, restoreAccount, suspendAccount } from "../../../services/adminService.js";
 
-export default function useUsersOwners({ tabs, defaultDateRange }) {
-  const data = getUsersOwnersData();
-  const [accounts, setAccounts] = useState(data.accounts);
-  const [activeTab, setActiveTab] = useState(tabs[0]);
+function matchesTab(account, tab) {
+  if (tab === "players") return account.role === "PLAYER";
+  if (tab === "owners") return account.role === "OWNER";
+  if (tab === "suspended") return account.status === "suspended";
+  return true;
+}
+
+export default function useUsersOwners({ tabs }) {
+  const { data: accounts, error, reload } = useLoad(getAccounts);
+  const [activeTab, setActiveTab] = useState(tabs[0].key);
   const [search, setSearch] = useState("");
-  const [dateRange, setDateRange] = useState(defaultDateRange);
+  const [joined, setJoined] = useState(""); // "" = any time, or "2026-12"
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState("");
 
-  const pendingOwner = accounts.find((a) => a.status === "Pending verification");
+  const term = search.trim().toLowerCase();
+  const matches = (accounts ?? []).filter(
+    (a) =>
+      `${a.name} ${a.email} ${a.id} ${a.accountCode}`.toLowerCase().includes(term) &&
+      (!joined || String(a.joinedAt).startsWith(joined)),
+  );
+  const visible = matches.filter((a) => matchesTab(a, activeTab));
+  const count = (tab) => matches.filter((a) => matchesTab(a, tab)).length;
 
-  function changeStatus(id, newStatus) {
-    setAccounts(accounts.map((a) => (a.id === id ? { ...a, status: newStatus } : a)));
+  async function changeStatus(account, action) {
+    setBusyId(account.id);
+    setActionError("");
+    try {
+      await action(account.id);
+      reload();
+    } catch (e) {
+      setActionError(`${account.name}: ${e.message}`);
+    } finally {
+      setBusyId(null);
+    }
   }
-
-  function restore(a) {
-    changeStatus(a.id, a.role === "User" ? "Active" : "Verified");
-  }
-
-  function suspend(a) {
-    changeStatus(a.id, "Suspended");
-  }
-
-  function verifyOwner(id) {
-    changeStatus(id, "Verified");
-  }
-
-  function matchesTab(a) {
-    if (activeTab === "All accounts") return true;
-    if (activeTab === "Users") return a.role === "User";
-    if (activeTab === "Owners") return a.role === "Stadium Owner";
-    return a.status === activeTab;
-  }
-
-  const visible = accounts.filter((a) => {
-    const text = `${a.name} ${a.email} ${a.id}`.toLowerCase();
-    return matchesTab(a) && text.includes(search.toLowerCase());
-  });
 
   return {
-    tabs,
-    total: data.total,
+    accounts, error, reload,
     activeTab, setActiveTab,
     search, setSearch,
-    dateRange, setDateRange,
-    visible, pendingOwner,
-    restore, suspend, verifyOwner,
+    joined, setJoined,
+    visible, count,
+    busyId, actionError,
+    suspend: (a) => changeStatus(a, suspendAccount),
+    restore: (a) => changeStatus(a, restoreAccount),
   };
 }

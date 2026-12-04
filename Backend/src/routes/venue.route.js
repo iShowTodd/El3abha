@@ -37,7 +37,7 @@ router.use(protect);
 router.post(
   "/",
   allowedTo("OWNER"),
-  upload.single("image"),
+  upload.venuePhotos(),
   createVenueValidator,
   createVenue,
 );

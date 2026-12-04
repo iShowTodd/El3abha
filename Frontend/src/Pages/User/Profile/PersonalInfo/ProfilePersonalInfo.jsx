@@ -1,7 +1,5 @@
 import { useId } from "react";
-import { egyptGovernorates } from "../../../../Data/locationData.js";
 import { FormField, FieldError } from "../../../../Components/Fields/FormField.jsx";
-import SelectField from "../../../../Components/Fields/SelectField.jsx";
 import InputField from "../../../../Components/Fields/InputFields.jsx";
 import Button from "../../../../Components/Button.jsx";
 import Title from "../../../../Components/Title.jsx";
@@ -47,14 +45,6 @@ export default function ProfilePersonalInfo({ user, updateUser }) {
             autoComplete="email"
           />
         </FormField>
-
-        <SelectField
-          label="City"
-          value={form.city}
-          onChange={(city) => updateField({ city })}
-          options={egyptGovernorates}
-          placeholder="Select city"
-        />
       </div>
 
       {errorMessage && <FieldError>{errorMessage}</FieldError>}

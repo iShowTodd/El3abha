@@ -1,15 +1,22 @@
 {
   "name": "el3abha-workspace",
   "private": true,
-  "description": "Workspace root. The API lives in ./Backend; these scripts run it from here.",
+  "description": "Workspace root. The API lives in ./Backend and the React app in ./Frontend.",
   "scripts": {
-    "postinstall": "npm install --prefix Backend",
-    "start": "npm run start --prefix Backend",
-    "dev": "npm run dev --prefix Backend",
+    "postinstall": "npm install --prefix Backend && npm install --prefix Frontend --include=dev",
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev --prefix Backend\" \"npm run dev --prefix Frontend\"",
+    "dev:api": "npm run dev --prefix Backend",
+    "dev:web": "npm run dev --prefix Frontend",
+    "build": "npm run build --prefix Frontend",
+    "start": "npm run dev",
     "prod": "npm run prod --prefix Backend",
-    "build": "npm run build --prefix Backend",
+    "lint": "npm run lint --prefix Frontend",
     "contract:emit": "npm run contract:emit --prefix Backend",
     "migrate": "npm run migrate --prefix Backend",
-    "db:update": "npm run db:update --prefix Backend"
+    "db:update": "npm run db:update --prefix Backend",
+    "make-admin": "npm run make-admin --prefix Backend --"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   }
 }

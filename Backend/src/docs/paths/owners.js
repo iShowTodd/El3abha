@@ -102,33 +102,6 @@ module.exports = {
 
   "/owners/bookings/{id}/status": { patch: bookings.ops.updateStatus(tags) },
 
-  "/owners/bookings/{id}/cancel": {
-    patch: {
-      tags,
-      summary: "Cancel a booking",
-      description: "Pending or confirmed bookings that have not started yet.",
-      security: bearer,
-      parameters: [pathId("id", "Booking id")],
-      requestBody: jsonBody(
-        { type: "object", required: ["reason"], properties: { reason: { type: "string", minLength: 5, maxLength: 500 } } },
-        { reason: "The pitch is under maintenance" },
-      ),
-      responses: {
-        200: ok("Cancelled", "booking cancelled", {
-          booking: { id: 41, status: "cancelled", rejectionReason: "The pitch is under maintenance" },
-        }),
-        400: fail("Validation error", {
-          badId: "Invalid booking id",
-          missing: "reason is required",
-          length: "reason must be 5-500 characters",
-        }),
-        ...auth,
-        404: fail("Not found / not your stadium", "Booking not found"),
-        409: fail("Too late or already closed", "This booking can't be cancelled (it is completed)"),
-      },
-    },
-  },
-
   "/owners/availability": {
     get: {
       tags,
@@ -198,7 +171,7 @@ module.exports = {
         }),
         ...auth,
         404: venueNotFound,
-        409: fail("A booking is inside this range", "Booking #41 (18:00) is inside this time. Cancel it first."),
+        409: fail("A booking is inside this range", "Booking #41 (18:00) is inside this time. Pick another time to block."),
       },
     },
   },
@@ -342,7 +315,7 @@ module.exports = {
         {
           type: "object",
           properties: Object.fromEntries(
-            Object.entries(venues.ops.venueFormSchema.properties).filter(([key]) => key !== "image"),
+            Object.entries(venues.ops.venueFormSchema.properties).filter(([key]) => key !== "images"),
           ),
         },
         { hourlyPrice: 650, closingTime: "01:00" },

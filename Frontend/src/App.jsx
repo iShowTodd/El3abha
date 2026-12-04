@@ -22,10 +22,7 @@ import Overview from "./Pages/Admin/Overview/Overview.jsx";
 import UsersOwners from "./Pages/Admin/UsersOwners/UsersOwners.jsx";
 import StadiumApprovals from "./Pages/Admin/StadiumApprovals/StadiumApprovals.jsx";
 import Bookings from "./Pages/Admin/Bookings/Bookings.jsx";
-import SportsCategories from "./Pages/Admin/SportsCategories/SportsCategories.jsx";
-import Complaints from "./Pages/Admin/Complaints/Complaints.jsx";
-import Reports from "./Pages/Admin/Reports/Reports.jsx";
-import Settings from "./Pages/Admin/Settings/Settings.jsx";
+import AdminMessages from "./Pages/Admin/Messages/Messages.jsx";
 
 import OwnerOverview from "./Pages/Owner/Overview/Overview.jsx";
 import OwnerStadiumListings from "./Pages/Owner/StadiumListings/StadiumListings.jsx";
@@ -92,10 +89,7 @@ function App() {
         <Route path="users" element={<UsersOwners />} />
         <Route path="approvals" element={<StadiumApprovals />} />
         <Route path="bookings" element={<Bookings />} />
-        <Route path="categories" element={<SportsCategories />} />
-        <Route path="complaints" element={<Complaints />} />
-        <Route path="reports" element={<Reports />} />
-        <Route path="settings" element={<Settings />} />
+        <Route path="messages" element={<AdminMessages />} />
       </Route>
 
       {/* Owner */}

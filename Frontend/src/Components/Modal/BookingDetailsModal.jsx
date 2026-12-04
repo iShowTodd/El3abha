@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import Modal from "./Modal.jsx";
 import StatusBadge from "../StatusBadge.jsx";
 import Button from "../Button.jsx";
@@ -14,11 +13,9 @@ export default function BookingDetailsModal({
   booking,
   onClose,
   onBookAgain,
-  onCancel,
 }) {
   if (!booking) return null;
 
-  const canCancel = ["confirmed", "pending", "upcoming"].includes(booking.status);
   const showDirections = ["pending", "confirmed", "upcoming"].includes(booking.status);
   const totalAmount = booking.total ?? booking.price ?? 0;
   const paidAmount = booking.paid ?? Math.round(totalAmount * 0.2);
@@ -87,19 +84,20 @@ export default function BookingDetailsModal({
       </dl>
 
       <div className="mt-[20px] flex flex-col sm:flex-row gap-[10px]">
-        {showDirections && booking.lat && booking.lng && (
-          <Link
-            to={getGoogleMapsLinks(booking.lat, booking.lng).directions}
+        {showDirections && (
+          <a
+            href={getGoogleMapsLinks(booking.lat, booking.lng, [booking.address, booking.area, booking.city].join(", ")).directions}
             target="_blank"
             rel="noopener noreferrer"
             className="h-[46px] sm:flex-1 rounded-[12px] bg-[#2563EB] px-[16px] text-[14px] font-bold text-white flex items-center justify-center gap-[8px] hover:bg-[#1D4ED8] transition-colors"
           >
             <img
               src={directionsIcon}
+              alt=""
               className="size-[16px] brightness-0 invert"
             />
             Get directions
-          </Link>
+          </a>
         )}
         {!showDirections && onBookAgain && (
           <Button
@@ -112,18 +110,6 @@ export default function BookingDetailsModal({
             title="Book again"
           />
         )}
-        {canCancel && onCancel && (
-          <Button
-            type="button"
-            onClick={() => {
-              onClose();
-              onCancel(booking);
-            }}
-            className="h-[46px] sm:flex-1 rounded-[12px] border border-[#C0353F] bg-white px-[16px] text-[14px] font-bold text-[#C0353F] hover:bg-[#FEF2F2] transition-colors"
-            title="Cancel booking"
-          />
-        )}
-
       </div>
     </Modal>
   );

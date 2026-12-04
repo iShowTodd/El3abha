@@ -6,6 +6,7 @@ const PUBLIC_USER_FIELDS = [
   "role",
   "isActive",
   "profilePicture",
+  "createdAt", // "Member since" on the profile page
 ];
 
 const sanitizeUser = (user) => {

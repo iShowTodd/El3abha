@@ -1,0 +1,183 @@
+[
+  {
+    "id": "createNativeEnumType.ContactStatus",
+    "label": "Create enum type \"ContactStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ContactStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ContactStatus\"",
+        "sql": "CREATE TYPE \"public\".\"ContactStatus\" AS ENUM ('new', 'read', 'resolved')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.ContactMessage",
+    "label": "Create table \"ContactMessage\"",
+    "summary": "Creates table \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ContactMessage\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ContactMessage\"",
+        "sql": "CREATE TABLE \"public\".\"ContactMessage\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"email\" text,\n  \"id\" SERIAL NOT NULL,\n  \"message\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"phone\" text NOT NULL,\n  \"status\" \"ContactStatus\" DEFAULT 'new'::\"ContactStatus\" NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"userId\" int4,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ContactMessage\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ContactMessage.ContactMessage_status_createdAt_idx",
+    "label": "Create index \"ContactMessage_status_createdAt_idx\" on \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ContactMessage_status_createdAt_idx",
+        "table": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ContactMessage_status_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage_status_createdAt_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ContactMessage_status_createdAt_idx\"",
+        "sql": "CREATE INDEX \"ContactMessage_status_createdAt_idx\" ON \"public\".\"ContactMessage\" (\"status\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ContactMessage_status_createdAt_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage_status_createdAt_idx\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ContactMessage.ContactMessage_userId_idx",
+    "label": "Create index \"ContactMessage_userId_idx\" on \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ContactMessage_userId_idx",
+        "table": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ContactMessage_userId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage_userId_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ContactMessage_userId_idx\"",
+        "sql": "CREATE INDEX \"ContactMessage_userId_idx\" ON \"public\".\"ContactMessage\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ContactMessage_userId_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage_userId_idx\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ContactMessage.ContactMessage_userId_fkey",
+    "label": "Add foreign key \"ContactMessage_userId_fkey\" on \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ContactMessage_userId_fkey",
+        "table": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ContactMessage_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ContactMessage_userId_fkey",
+          "public",
+          "\"public\".\"ContactMessage\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ContactMessage_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ContactMessage\"\nADD CONSTRAINT \"ContactMessage_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ContactMessage_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ContactMessage_userId_fkey",
+          "public",
+          "\"public\".\"ContactMessage\""
+        ]
+      }
+    ]
+  }
+]

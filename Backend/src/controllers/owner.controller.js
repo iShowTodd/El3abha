@@ -285,27 +285,6 @@ exports.listBookings = async (req, res) => {
   );
 };
 
-// PATCH /owners/bookings/:id/cancel
-// body: { "reason": "The pitch is under maintenance" }
-// The owner cancels a pending or confirmed booking that has not started yet.
-exports.cancelBooking = async (req, res) => {
-  const booking = await Booking.whereUnique({ id: Number(req.params.id) })
-    .include("venue")
-    .first();
-  if (!booking || booking.venue.ownerId !== req.user.id) {
-    throw new AppError("Booking not found", 404);
-  }
-  if (!ACTIVE_STATUSES.includes(booking.status) || getBookingTimes(booking).start < new Date()) {
-    throw new AppError(`This booking can't be cancelled (it is ${getPageStatus(booking)})`, 409);
-  }
-
-  const updated = await Booking.whereUnique({ id: booking.id })
-    .select("id", "status", "rejectionReason")
-    .update({ status: "cancelled", rejectionReason: req.body.reason });
-
-  return sendSuccess(res, { booking: updated }, "booking cancelled");
-};
-
 // =================================================================
 // 3) AVAILABILITY PAGE
 // GET /owners/availability?venueId=3&from=2026-12-07
@@ -407,7 +386,7 @@ exports.createBlock = async (req, res) => {
   );
   if (clash) {
     throw new AppError(
-      `Booking #${clash.id} (${clash.startTime}) is inside this time. Cancel it first.`,
+      `Booking #${clash.id} (${clash.startTime}) is inside this time. Pick another time to block.`,
       409,
     );
   }
@@ -653,7 +632,7 @@ exports.updateVenue = async (req, res) => {
     );
     if (broken.length > 0) {
       throw new AppError(
-        `${broken.length} upcoming booking(s) don't fit the new hours. Cancel them first.`,
+        `${broken.length} upcoming booking(s) don't fit the new hours. Keep the old hours until those games are played.`,
         409,
       );
     }

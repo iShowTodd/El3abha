@@ -5,21 +5,29 @@ export function todayISO() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+// hours are numbers: 18 = 6:00 PM, 18.5 = 6:30 PM, 25 = 1:00 AM (after midnight)
 function toHour12(hour) {
-  return hour % 12 === 0 ? 12 : hour % 12;
+  const whole = Math.floor(hour) % 12;
+  return whole === 0 ? 12 : whole;
+}
+
+function minutesOf(hour) {
+  return String(Math.round((hour % 1) * 60)).padStart(2, "0");
 }
 
 function toAmPm(hour) {
-  return hour % 24 >= 12 ? "PM" : "AM";
+  return Math.floor(hour) % 24 >= 12 ? "PM" : "AM";
 }
 
 export function formatHour(hour) {
-  return `${toHour12(hour)}:00 ${toAmPm(hour)}`;
+  return `${toHour12(hour)}:${minutesOf(hour)} ${toAmPm(hour)}`;
 }
 
 export function formatTimeRange(startHour, endHour) {
   const samePeriod = toAmPm(startHour) === toAmPm(endHour);
-  const startLabel = samePeriod ? `${toHour12(startHour)}:00` : formatHour(startHour);
+  const startLabel = samePeriod
+    ? `${toHour12(startHour)}:${minutesOf(startHour)}`
+    : formatHour(startHour);
   return `${startLabel}–${formatHour(endHour)}`;
 }
 
@@ -75,20 +83,6 @@ export function formatRange(startHour, endHour) {
   return formatTimeRange(startHour, endHour);
 }
 
-export function buildAvailableSlots(openFrom, openTo, bookedHours, selectedDate) {
-  const now = new Date();
-  const isToday = selectedDate === todayISO();
-  const availableSlots = [];
-
-  for (let hour = openFrom; hour < openTo; hour++) {
-    if (bookedHours.includes(hour)) continue;
-    if (isToday && hour <= now.getHours()) continue;
-    availableSlots.push(hour);
-  }
-
-  return availableSlots;
-}
-
 export function calculatePayment(price, depositPercent) {
   const deposit = Math.round((price * depositPercent) / 100);
   return {
@@ -98,11 +92,30 @@ export function calculatePayment(price, depositPercent) {
   };
 }
 
-export function getGoogleMapsLinks(lat, lng) {
+// Uses the map pin when the venue has one, otherwise the written address
+// Links to the stadium on Google Maps. Uses the exact pin (lat, lng) when the
+// owner set one, otherwise the written address (with ", Egypt" so Google
+// searches the right country instead of falling back to where you are).
+export function getGoogleMapsLinks(lat, lng, address = "") {
+  const isNumber = (value) => value !== null && value !== "" && Number.isFinite(Number(value));
+  const hasPin = isNumber(lat) && isNumber(lng);
+  const parts = String(address)
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part && part !== "undefined" && part !== "null");
+  if (parts.length && !/egypt/i.test(parts.at(-1))) parts.push("Egypt");
+  const target = encodeURIComponent(hasPin ? `${lat},${lng}` : parts.join(", "));
   return {
-    place: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
-    directions: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+    place: `https://www.google.com/maps/search/?api=1&query=${target}`,
+    directions: `https://www.google.com/maps/dir/?api=1&destination=${target}`,
+    embed: `https://maps.google.com/maps?q=${target}&z=${hasPin ? 16 : 14}&output=embed`,
   };
+}
+
+// "★ 4.5 (12 reviews)" or "No reviews yet"
+export function formatRating(rating, reviews) {
+  if (!reviews) return "No reviews yet";
+  return `★ ${Number(rating).toFixed(1)} (${reviews} ${reviews === 1 ? "review" : "reviews"})`;
 }
 
 export function getFirstName(fullName = "") {

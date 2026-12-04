@@ -1,32 +1,32 @@
+import { timeLabel } from '../api/catalog.js';
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const cx = (...values) => values.filter(Boolean).join(' ');
 
-/** The hourly slots shown per day in the weekly calendar (en dash, as in the design). */
-export const SLOTS = ['5:00–6:00 PM', '6:00–7:00 PM', '7:00–8:00 PM', '8:00–9:00 PM', '9:00–10:00 PM'];
-
-export const egp = (n) => `EGP ${Number(n).toLocaleString('en-US')}`;
+export const egp = (n) => `EGP ${Number(n ?? 0).toLocaleString('en-US')}`;
 
 /** '2026-10-18' -> '18 Oct' */
 export function dayLabel(iso) {
-  const [, m, d] = iso.split('-').map(Number);
+  const [, m, d] = iso.slice(0, 10).split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 }
 
-/** Builds Mon..Sun for the week that starts on `startIso` (a Monday). */
-export function buildWeek(startIso) {
-  const [y, m, d] = startIso.split('-').map(Number);
-  return Array.from({ length: 7 }, (_, i) => {
-    const dt = new Date(Date.UTC(y, m - 1, d + i));
-    const dow = DOW[dt.getUTCDay()];
-    const date = dt.getUTCDate();
-    return { key: `${dow} ${date}`, dow, date, month: MONTHS[dt.getUTCMonth()] };
-  });
+/** ('18:00', '19:30') -> '6:00 PM–7:30 PM' */
+export const slotText = (startTime, endTime) => `${timeLabel(startTime)}–${timeLabel(endTime)}`;
+
+/** Today in the browser's time zone: '2026-12-04' */
+export const todayIso = () => new Date().toLocaleDateString('en-CA');
+
+/** addDays('2026-12-30', 3) -> '2027-01-02' */
+export function addDays(iso, days) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
-export const todayLong = () =>
-  new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+/** 12.5 -> '+12.5% vs last month', null -> 'No data for last month' */
+export const changeText = (percent) =>
+  percent === null || percent === undefined ? 'No data for last month' : `${percent > 0 ? '+' : ''}${percent}% vs last month`;
 
 /** Downloads rows (array of arrays) as a CSV file. */
 export function downloadCsv(filename, rows) {

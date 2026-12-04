@@ -1,48 +1,53 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { AuthContext } from "./AuthContext.js";
-import { mockUsers } from "../../Data/Mockdata.js";
+import { setSessionExpiredHandler } from "../../api/client.js";
+import * as authService from "../../services/authService.js";
 
 export function AuthProvider({ children }) {
   const [logoutPending, setLogoutPending] = useState(false);
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem("el3abha-user");
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [restoring, setRestoring] = useState(true);
+  const [restoreError, setRestoreError] = useState(false);
 
-  const login = useCallback((email, password) => {
-    const found = mockUsers.find(
-      (u) =>
-        u.email.toLowerCase() === email.trim().toLowerCase() &&
-        u.password === password
-    );
-    if (!found) {
-      throw new Error("INVALID_CREDENTIALS");
-    }
-    const signedInUser = { ...found };
+  // On page load: the refresh cookie (if any) brings the session back.
+  const loadSession = useCallback(
+    () =>
+      authService
+        .restoreSession()
+        .then(setUser)
+        .catch(() => setRestoreError(true)) // the server can't be reached
+        .finally(() => setRestoring(false)),
+    [],
+  );
+
+  const retry = () => {
+    setRestoreError(false);
+    setRestoring(true);
+    loadSession();
+  };
+
+  useEffect(() => {
+    loadSession();
+    // a request answered 401 and the token couldn't be refreshed -> signed out
+    setSessionExpiredHandler(() => setUser(null));
+  }, [loadSession]);
+
+  const login = useCallback(async (email, password) => {
+    const signedInUser = await authService.login(email, password);
     setLogoutPending(false);
     setUser(signedInUser);
-    localStorage.setItem("el3abha-user", JSON.stringify(signedInUser));
-    return found;
+    return signedInUser;
   }, []);
 
   const logout = useCallback(() => {
     setLogoutPending(true);
     setUser(null);
-    localStorage.removeItem("el3abha-user");
+    authService.logout();
   }, []);
 
   const updateUser = useCallback((updatedUser) => {
     setLogoutPending(false);
     setUser(updatedUser ? { ...updatedUser } : null);
-    if (updatedUser) {
-      localStorage.setItem("el3abha-user", JSON.stringify(updatedUser));
-    } else {
-      localStorage.removeItem("el3abha-user");
-    }
   }, []);
 
   const clearLogoutPending = useCallback(() => setLogoutPending(false), []);
@@ -58,6 +63,21 @@ export function AuthProvider({ children }) {
     }),
     [user, login, logout, updateUser, logoutPending, clearLogoutPending]
   );
+
+  if (restoring) {
+    return <p className="p-10 text-center text-[14px] text-[#64748B]">Loading…</p>;
+  }
+
+  if (restoreError) {
+    return (
+      <div className="p-10 text-center text-[14px] text-[#64748B]">
+        <p>We can’t reach the server right now.</p>
+        <button type="button" onClick={retry} className="mt-3 font-bold text-[#2563EB] hover:underline">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { mockFavorites } from "../../Data/MockStadiums.js"; //API
 
 const PREVIEW_LIMIT = 4;
 
@@ -12,7 +11,6 @@ const filters = [
   { key: "upcoming", label: "Upcoming" },
   { key: "pending", label: "Pending" },
   { key: "completed", label: "Completed" },
-  { key: "cancelled", label: "Cancelled" },
   { key: "rejected", label: "Rejected" },
 ];
 
@@ -59,10 +57,7 @@ export default function useGamesPlayedLogic({ bookings, expandable, onDetails })
   };
 
   const handleBookAgain = (booking) => {
-    const stadiumName = booking.stadiumName ?? booking.stadium;
-    const found = mockFavorites.find((s) => s.name === stadiumName);
-    const stadiumId = booking.stadiumId ?? found?.id;
-    navigate(stadiumId ? `${"/stadiums"}/${stadiumId}` : "/stadiums");
+    navigate(booking.stadiumId ? `/stadiums/${booking.stadiumId}` : "/stadiums");
   };
 
   return {

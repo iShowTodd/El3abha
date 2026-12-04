@@ -1,4 +1,4 @@
-import { PRICE_MIN, PRICE_MAX } from "../../../../Data/MockStadiums.js"; //API
+import { PRICE_MIN, PRICE_MAX } from "../../../../api/catalog.js";
 
 export const defaultFilters = {
   city: "",

@@ -27,7 +27,7 @@ export default function useProfileDeleteAccountLogic({ onDelete }) {
       setErrorMessage(
         e.message === "WRONG_PASSWORD"
           ? "That's not your password."
-          : "Something went wrong. Try again."
+          : e.message || "Something went wrong. Try again."
       );
     }
   }

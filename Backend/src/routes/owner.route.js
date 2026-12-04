@@ -5,7 +5,6 @@ const upload = require("../middlewares/upload.middleware");
 
 const {
   listBookingsValidator,
-  cancelBookingValidator,
   availabilityValidator,
   createBlockValidator,
   blockIdValidator,
@@ -27,7 +26,6 @@ const {
 const {
   getOverview,
   listBookings,
-  cancelBooking,
   getAvailability,
   createBlock,
   deleteBlock,
@@ -62,7 +60,6 @@ router.get("/overview", getOverview);
 router.get("/bookings", listBookingsValidator, listBookings);
 router.get("/bookings/:id", bookingIdValidator, getBookingDetails);
 router.patch("/bookings/:id/status", updateStatusValidator, updateBookingStatus); // accept / reject
-router.patch("/bookings/:id/cancel", cancelBookingValidator, cancelBooking);
 
 // Availability page
 router.get("/availability", availabilityValidator, getAvailability);
@@ -79,7 +76,7 @@ router.patch("/venues/:id/resume", venueIdValidator, resumeVenue);
 router.delete("/venues/:id", venueIdValidator, deleteVenue);
 
 // Add / edit stadium page
-router.post("/venues", upload.single("image"), createVenueValidator, createVenue);
+router.post("/venues", upload.venuePhotos(), createVenueValidator, createVenue);
 router.get("/venues/:id", venueIdValidator, getVenue);
 router.patch("/venues/:id", updateVenueValidator, updateVenue);
 router.post("/venues/:id/photos", upload.array("images", 10), addPhotosValidator, addPhotos);

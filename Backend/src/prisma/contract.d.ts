@@ -21,9 +21,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e9810c6032a0815f8192db682cf21df19aed8780409b17eee39d1164e74f2158'>;
+  StorageHashBase<'e9118cfa5f5e3237a48f2863ca985e891cc48ddad57f8786ae9a5c768cadaca6'>;
 export type ExecutionHash =
-  ExecutionHashBase<'80fadca3bf8a0e7aa90930ab4edcc7679391a17fbc0b7b158ad1a6849ff50b09'>;
+  ExecutionHashBase<'938cf3fa6957485b2ef7cead6af585240af33f6b89329845a030b9ed55a1669b'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -266,6 +266,17 @@ export type FieldOutputTypes = {
       readonly totalPrice: CodecTypes['pg/int4@1']['output'];
       readonly venueId: CodecTypes['pg/int4@1']['output'];
     };
+    readonly ContactMessage: {
+      readonly createdAt: TimestampString<3>;
+      readonly email: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly message: CodecTypes['pg/text@1']['output'];
+      readonly name: CodecTypes['pg/text@1']['output'];
+      readonly phone: CodecTypes['pg/text@1']['output'];
+      readonly status: 'new' | 'read' | 'resolved';
+      readonly updatedAt: TimestampString<3>;
+      readonly userId: CodecTypes['pg/int4@1']['output'] | null;
+    };
     readonly Favorite: {
       readonly createdAt: TimestampString<3>;
       readonly id: CodecTypes['pg/int4@1']['output'];
@@ -366,6 +377,17 @@ export type FieldInputTypes = {
       readonly status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
       readonly totalPrice: CodecTypes['pg/int4@1']['input'];
       readonly venueId: CodecTypes['pg/int4@1']['input'];
+    };
+    readonly ContactMessage: {
+      readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
+      readonly email: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly message: CodecTypes['pg/text@1']['input'];
+      readonly name: CodecTypes['pg/text@1']['input'];
+      readonly phone: CodecTypes['pg/text@1']['input'];
+      readonly status: 'new' | 'read' | 'resolved';
+      readonly updatedAt: CodecTypes['pg/timestamp-string@1']['input'];
+      readonly userId: CodecTypes['pg/int4@1']['input'] | null;
     };
     readonly Favorite: {
       readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
@@ -468,6 +490,17 @@ export type StorageColumnTypes = {
       readonly totalPrice: CodecTypes['pg/int4@1']['output'];
       readonly venueId: CodecTypes['pg/int4@1']['output'];
     };
+    readonly ContactMessage: {
+      readonly createdAt: TimestampString<3>;
+      readonly email: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly message: CodecTypes['pg/text@1']['output'];
+      readonly name: CodecTypes['pg/text@1']['output'];
+      readonly phone: CodecTypes['pg/text@1']['output'];
+      readonly status: 'new' | 'read' | 'resolved';
+      readonly updatedAt: TimestampString<3>;
+      readonly userId: CodecTypes['pg/int4@1']['output'] | null;
+    };
     readonly Favorite: {
       readonly createdAt: TimestampString<3>;
       readonly id: CodecTypes['pg/int4@1']['output'];
@@ -568,6 +601,17 @@ export type StorageColumnInputTypes = {
       readonly status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
       readonly totalPrice: CodecTypes['pg/int4@1']['input'];
       readonly venueId: CodecTypes['pg/int4@1']['input'];
+    };
+    readonly ContactMessage: {
+      readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
+      readonly email: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly message: CodecTypes['pg/text@1']['input'];
+      readonly name: CodecTypes['pg/text@1']['input'];
+      readonly phone: CodecTypes['pg/text@1']['input'];
+      readonly status: 'new' | 'read' | 'resolved';
+      readonly updatedAt: CodecTypes['pg/timestamp-string@1']['input'];
+      readonly userId: CodecTypes['pg/int4@1']['input'] | null;
     };
     readonly Favorite: {
       readonly createdAt: CodecTypes['pg/timestamp-string@1']['input'];
@@ -675,6 +719,19 @@ export namespace Models {
     venue: public_Venue;
     readonly [RelationKeys]?: 'player' | 'venue';
   };
+  export type public_ContactMessage = {
+    createdAt: TimestampString<3>;
+    email: CodecTypes['pg/text@1']['output'] | null;
+    id: CodecTypes['pg/int4@1']['output'];
+    message: CodecTypes['pg/text@1']['output'];
+    name: CodecTypes['pg/text@1']['output'];
+    phone: CodecTypes['pg/text@1']['output'];
+    status: 'new' | 'read' | 'resolved';
+    updatedAt: TimestampString<3>;
+    userId: CodecTypes['pg/int4@1']['output'] | null;
+    user: public_User | null;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_Favorite = {
     createdAt: TimestampString<3>;
     id: CodecTypes['pg/int4@1']['output'];
@@ -713,10 +770,11 @@ export namespace Models {
     profilePicturePublicId: CodecTypes['pg/text@1']['output'] | null;
     role: 'PLAYER' | 'OWNER' | 'ADMIN';
     bookings: public_Booking[];
+    contactMessages: public_ContactMessage[];
     favorites: public_Favorite[];
     reviews: public_Review[];
     venues: public_Venue[];
-    readonly [RelationKeys]?: 'bookings' | 'favorites' | 'reviews' | 'venues';
+    readonly [RelationKeys]?: 'bookings' | 'contactMessages' | 'favorites' | 'reviews' | 'venues';
   };
   export type public_Venue = {
     bookingDuration: CodecTypes['pg/int4@1']['output'];
@@ -767,6 +825,7 @@ export declare const models: {
   public: {
     BlockedSlot: Models.public_BlockedSlot;
     Booking: Models.public_Booking;
+    ContactMessage: Models.public_ContactMessage;
     Favorite: Models.public_Favorite;
     Review: Models.public_Review;
     User: Models.public_User;
@@ -1036,6 +1095,104 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Venue';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly ContactMessage: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly message: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly phone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/enum@1', 'new'>;
+                  };
+                  readonly typeParams: { readonly typeName: 'ContactStatus' };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ContactMessage_status_createdAt_idx';
+                  readonly columns: readonly ['status', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ContactMessage_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ContactMessage';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1621,6 +1778,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['pending', 'confirmed', 'rejected', 'cancelled'];
             };
+            readonly ContactStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['new', 'read', 'resolved'];
+            };
             readonly Facility: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -1681,6 +1842,10 @@ type ContractBase = Omit<
       readonly model: 'BlockedSlot';
     };
     readonly Booking: { readonly namespace: 'public' & NamespaceId; readonly model: 'Booking' };
+    readonly ContactMessage: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ContactMessage';
+    };
     readonly Favorite: { readonly namespace: 'public' & NamespaceId; readonly model: 'Favorite' };
     readonly Review: { readonly namespace: 'public' & NamespaceId; readonly model: 'Review' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
@@ -1885,6 +2050,84 @@ type ContractBase = Omit<
                 readonly status: { readonly column: 'status' };
                 readonly totalPrice: { readonly column: 'totalPrice' };
                 readonly venueId: { readonly column: 'venueId' };
+              };
+            };
+          };
+          readonly ContactMessage: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly email: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly message: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly phone: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'ContactStatus' };
+                };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly userId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ContactMessage';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly email: { readonly column: 'email' };
+                readonly id: { readonly column: 'id' };
+                readonly message: { readonly column: 'message' };
+                readonly name: { readonly column: 'name' };
+                readonly phone: { readonly column: 'phone' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -2106,6 +2349,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['playerId'];
+                };
+              };
+              readonly contactMessages: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ContactMessage';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
                 };
               };
               readonly favorites: {
@@ -2469,6 +2723,15 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ContactMessage';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
           readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };

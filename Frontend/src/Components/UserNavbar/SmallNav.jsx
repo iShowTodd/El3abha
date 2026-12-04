@@ -1,6 +1,5 @@
 import { NavLink } from "react-router-dom";
 import logo from "../../assets/icons/logo.png";
-import notificationIcon from "../../assets/icons/notifications.svg";
 import signOutIcon from "../../assets/icons/sign out.png";
 import menuIcon from "../../assets/icons/menu.png";
 import closeIcon from "../../assets/icons/close.png";
@@ -35,10 +34,6 @@ export default function SmallNav({
       />
 
       <div className="flex items-center gap-[20px]">
-        {user && (
-          <img className="size-[25px] object-contain" src={notificationIcon} />
-        )}
-
         <Button
           onClick={onToggleMobile}
           aria-label="Toggle menu"

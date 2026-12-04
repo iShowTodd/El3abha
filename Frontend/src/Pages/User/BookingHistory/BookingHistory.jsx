@@ -1,7 +1,6 @@
 import Header from "../../../Components/Header.jsx";
 import StatCard from "../../../Components/StatCard.jsx";
 import GamesPlayed from "../../../Components/GamesPlayed/GamesPlayed.jsx";
-import CancelBookingModal from "../../../Components/Modal/CancelBookingModal.jsx";
 import BookingDetailsModal from "../../../Components/Modal/BookingDetailsModal.jsx";
 import BookingHistoryLogic from "./BookingHistoryLogic.jsx";
 
@@ -12,16 +11,10 @@ export default function BookingHistory() {
     bookings,
     stats,
     activeDetails,
-    cancelTarget,
-    cancelling,
-    cancelError,
     goStadiums,
     goAgain,
     openDetails,
     closeDetails,
-    openCancel,
-    closeCancel,
-    confirmCancel,
   } = BookingHistoryLogic();
 
 
@@ -55,7 +48,6 @@ export default function BookingHistory() {
 
         <GamesPlayed
           bookings={bookings}
-          onCancel={openCancel}
           onDetails={openDetails}
           expandable
           className="mt-[20px]"
@@ -66,15 +58,6 @@ export default function BookingHistory() {
         booking={activeDetails}
         onClose={closeDetails}
         onBookAgain={goAgain}
-        onCancel={openCancel}
-      />
-
-      <CancelBookingModal
-        booking={cancelTarget}
-        busy={cancelling}
-        error={cancelError}
-        onKeep={closeCancel}
-        onConfirm={confirmCancel}
       />
     </main>
   );

@@ -132,9 +132,9 @@ const closingTime = time("closingTime", "Closing time")
   .custom((value, { req }) => value !== (req.body.openingTime || "12:00"))
   .withMessage("Closing time must differ from opening time");
 
-const image = body("image")
-  .custom((_, { req }) => Boolean(req.file))
-  .withMessage("A venue photo is required");
+const image = body("images")
+  .custom((_, { req }) => Array.isArray(req.files) && req.files.length > 0)
+  .withMessage("At least one venue photo is required");
 
 const id = param("id")
   .isInt({ min: 1, max: 2147483647 }) // bigger ids crash the database query

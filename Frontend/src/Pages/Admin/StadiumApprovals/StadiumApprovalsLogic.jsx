@@ -1,65 +1,82 @@
-import { useState } from "react";
-import { getStadiumApprovalsData } from "../../../services/adminService.js";
+import { useCallback, useState } from "react";
+import useLoad from "../../../Hooks/useLoad.js";
+import { approveStadium, getStadium, getStadiums, rejectStadium } from "../../../services/adminService.js";
 
-export default function useStadiumApprovals({
-  tabs,
-  defaultDateRange,
-  checklistLabels,
-}) {
-  const data = getStadiumApprovalsData();
-  const [stadiums, setStadiums] = useState(data.stadiums);
-  const [activeTab, setActiveTab] = useState(tabs[0]);
+export default function useStadiumApprovals({ tabs }) {
+  const { data: stadiums, error, reload } = useLoad(getStadiums);
+  const [activeTab, setActiveTab] = useState(tabs[0].key);
   const [search, setSearch] = useState("");
-  const [dateRange, setDateRange] = useState(defaultDateRange);
-  const [selectedId, setSelectedId] = useState(data.stadiums[0]?.id ?? null);
+  const [pickedId, setPickedId] = useState(null);
+  const [checked, setChecked] = useState([]); // the review checklist (only a help for the admin)
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const selected = stadiums.find((s) => s.id === selectedId);
+  const term = search.trim().toLowerCase();
+  const matches = (stadiums ?? []).filter((s) =>
+    `${s.name} ${s.owner.name} ${s.city} ${s.neighborhood}`.toLowerCase().includes(term),
+  );
+  const visible = matches.filter((s) => s.status === activeTab);
+  const count = (status) => matches.filter((s) => s.status === status).length;
 
-  const visible = stadiums.filter((s) => {
-    const text = `${s.name} ${s.owner} ${s.location}`.toLowerCase();
-    return s.status === activeTab && text.includes(search.toLowerCase());
-  });
-
-  function count(status) {
-    return stadiums.filter((s) => s.status === status).length;
-  }
-
-  function updateStadium(id, changes) {
-    setStadiums(stadiums.map((s) => (s.id === id ? { ...s, ...changes } : s)));
-  }
+  // the stadium in the review card: the one picked, or the first in the list
+  const selectedId = pickedId ?? visible[0]?.id ?? null;
+  const loadSelected = useCallback(() => (selectedId ? getStadium(selectedId) : Promise.resolve(null)), [selectedId]);
+  const { data: selected, error: selectedError, reload: reloadSelected } = useLoad(loadSelected);
 
   function selectStadium(id) {
-    setSelectedId(id);
+    setPickedId(id);
+    setChecked([]);
+    setRejecting(false);
+    setReason("");
+    setActionError("");
+  }
+
+  function changeTab(tab) {
+    setActiveTab(tab);
+    setPickedId(null);
     setRejecting(false);
   }
 
   function toggleCheck(index) {
-    const newList = selected.checklist.map((v, i) => (i === index ? !v : v));
-    updateStadium(selected.id, { checklist: newList });
+    setChecked((list) => (list.includes(index) ? list.filter((i) => i !== index) : [...list, index]));
   }
 
-  function approve() {
-    updateStadium(selected.id, { status: "Approved" });
+  async function run(action) {
+    setBusy(true);
+    setActionError("");
+    try {
+      await action();
+      setRejecting(false);
+      setReason("");
+      reload();
+      reloadSelected();
+    } catch (e) {
+      setActionError(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const approve = () => run(() => approveStadium(selected.id));
 
   function confirmReject() {
-    if (reason.trim() === "") return;
-    updateStadium(selected.id, { status: "Rejected", rejectReason: reason });
-    setReason("");
-    setRejecting(false);
+    if (reason.trim().length < 5) return setActionError("Write a reason of at least 5 characters.");
+    run(() => rejectStadium(selected.id, reason.trim()));
   }
 
   return {
-    tabs,
-    checklistLabels,
-    activeTab, setActiveTab,
+    stadiums, error, reload,
+    activeTab, changeTab,
     search, setSearch,
-    dateRange, setDateRange,
     rejecting, setRejecting,
     reason, setReason,
-    selected, visible,
-    count, updateStadium, selectStadium, toggleCheck, approve, confirmReject,
+    busy, actionError,
+    selectedId,
+    selected: selected?.id === selectedId ? selected : null,
+    selectedError, reloadSelected,
+    visible, count, checked,
+    selectStadium, toggleCheck, approve, confirmReject,
   };
 }

@@ -1,5 +1,4 @@
 import { useAuth } from "../../../Context/Auth/AuthContext.js";
-import CancelBookingModal from "../../../Components/Modal/CancelBookingModal.jsx";
 import GamesPlayed from "../../../Components/GamesPlayed/GamesPlayed.jsx";
 import ProfileSidebar from "./ProfileSidebar.jsx";
 import ProfilePersonalInfo from "./PersonalInfo/ProfilePersonalInfo.jsx";
@@ -21,12 +20,6 @@ export default function Profile() {
     handlePickPhoto,
     goHelp,
     handleDeleteAccount,
-    cancelTarget,
-    cancelling,
-    cancelError,
-    openCancel,
-    closeCancel,
-    confirmCancel,
   } = useProfileLogic({ authUser, updateAuthUser });
 
   return (
@@ -44,17 +37,9 @@ export default function Profile() {
       <div className="flex flex-col gap-[24px] min-w-0">
         <ProfilePersonalInfo user={user} updateUser={updateUser} />
         <ProfileChangePassword user={user} />
-        <GamesPlayed bookings={bookings} onCancel={openCancel} />
+        <GamesPlayed bookings={bookings} />
         <ProfileDeleteAccount onDelete={handleDeleteAccount} />
       </div>
-
-      <CancelBookingModal
-        booking={cancelTarget}
-        busy={cancelling}
-        error={cancelError}
-        onKeep={closeCancel}
-        onConfirm={confirmCancel}
-      />
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import useStadiums from "../../../Hooks/UseStadiums.jsx";
@@ -6,7 +6,8 @@ import { useAuth } from "../../../Context/Auth/AuthContext.js";
 import { useFavorites } from "../../../Context/Favorites/FavoritesContext.js";
 
 import { defaultFilters, removeChip } from "./Filters/filterData.jsx";
-import { isStadiumAvailable, sportsList } from "../../../Data/MockStadiums.js";
+import { sportsList } from "../../../api/catalog.js";
+import { getFreeHours } from "../../../services/playerService.js";
 
 const PAGE_SIZE = 12;
 
@@ -46,6 +47,24 @@ export default function useStadiumsLogic() {
 
   const { stadiums, loading } = useStadiums();
 
+  // ?date= search: ask the server which stadiums still have a free time that day
+  const [freeOnDate, setFreeOnDate] = useState({ date: "", ids: null });
+  useEffect(() => {
+    if (!search.date || stadiums.length === 0) return;
+    let active = true;
+    Promise.all(
+      stadiums.map((s) =>
+        getFreeHours(s.id, search.date)
+          .then((hours) => (hours.length > 0 ? s.id : null))
+          .catch(() => null),
+      ),
+    ).then((ids) => active && setFreeOnDate({ date: search.date, ids: ids.filter(Boolean) }));
+    return () => {
+      active = false;
+    };
+  }, [search.date, stadiums]);
+  const checkingDate = Boolean(search.date) && freeOnDate.date !== search.date;
+
   const filteredStadiums = useMemo(() => {
     return stadiums.filter((s) => {
       if (
@@ -54,9 +73,7 @@ export default function useStadiumsLogic() {
       ) {
         return false;
       }
-      if (search.date && !isStadiumAvailable(s.id, search.date)) {
-        return false;
-      }
+      if (search.date && !freeOnDate.ids?.includes(s.id)) return false;
       if (filters.city && s.city !== filters.city) return false;
       if (filters.area && s.area !== filters.area) return false;
       if (filters.sports.length > 0 && !filters.sports.includes(s.sport)) {
@@ -74,7 +91,7 @@ export default function useStadiumsLogic() {
       }
       return true;
     });
-  }, [stadiums, search.name, search.date, filters]);
+  }, [stadiums, search.name, search.date, freeOnDate, filters]);
 
   const updateSearch = (patch) => setSearch((s) => ({ ...s, ...patch }));
   const updateFilters = (patch) => setFilters((f) => ({ ...f, ...patch }));
@@ -118,7 +135,7 @@ export default function useStadiumsLogic() {
     search,
     filters,
     visible,
-    loading,
+    loading: loading || checkingDate,
     filteredStadiums,
     promptMessage,
     updateSearch,

@@ -6,17 +6,25 @@ import { cx } from '../../../utils/ownerUtils.js';
 const STATUS = {
   active: ['Active', 'text-[#15803D]'],
   pending: ['Pending approval', 'text-[#64748B]'],
-  draft: ['Draft', 'text-[#64748B]'],
   paused: ['Paused', 'text-[#64748B]'],
+  rejected: ['Not approved', 'text-[#C0353F]'],
 };
 
 export default function StadiumCard({ stadium, favorite = false, onToggleFavorite, onManage, readOnly = false }) {
   const { owner } = useOwnerData();
-  const [statusLabel, statusTone] = STATUS[stadium.status] ?? STATUS.draft;
+  const [statusLabel, statusTone] = STATUS[stadium.status] ?? STATUS.pending;
   const rating = stadium.reviews ? `★ ${Number(stadium.rating).toFixed(1)} (${stadium.reviews} reviews)` : 'New listing';
 
   return (
-    <article className="relative flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white">
+    <article
+      // clicking anywhere on the card opens the editor (the buttons inside keep their own action)
+      onClick={(e) => !readOnly && onManage && !e.target.closest('button') && onManage()}
+      title={readOnly ? undefined : `Edit ${stadium.name}`}
+      className={cx(
+        'relative flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white',
+        !readOnly && onManage && 'cursor-pointer transition-shadow hover:border-[#2563EB]/40 hover:shadow-md',
+      )}
+    >
       <Img src={stadium.cardImage ?? stadium.photos?.[0]} alt={`${stadium.name} photograph`} className="h-[190px] w-full rounded-[16px] object-cover" />
       <button
         type="button"
@@ -45,6 +53,9 @@ export default function StadiumCard({ stadium, favorite = false, onToggleFavorit
         <p className={cx('text-[12px]', statusTone)}>
           {statusLabel} · Owned by {owner.name}
         </p>
+        {stadium.status === 'rejected' && stadium.rejectionReason && (
+          <p className="text-[12px] text-[#C0353F]">Reason: {stadium.rejectionReason}. Edit the stadium to send it again.</p>
+        )}
       </div>
     </article>
   );

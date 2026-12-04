@@ -28,6 +28,7 @@ model User {
     bookings  Booking[]
     favorites Favorite[]
     reviews   Review[]
+    contactMessages ContactMessage[]
 
     @@index([passwordResetCode])
     @@index([passwordResetToken])
@@ -221,4 +222,32 @@ model BlockedSlot {
     createdAt DateTime @default(now())
 
     @@index([venueId, date])
+}
+
+// A message sent from the "Contact us" page (guests or signed in users)
+model ContactMessage {
+    id Int @id @default(autoincrement())
+
+    // set when the sender was signed in; kept as null if the account is deleted
+    userId Int?
+    user   User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+    name    String
+    phone   String
+    email   String?
+    message String
+
+    status ContactStatus @default(new)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([status, createdAt])
+    @@index([userId])
+}
+
+enum ContactStatus {
+    new
+    read
+    resolved
 }

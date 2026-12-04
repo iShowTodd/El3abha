@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Bell, Menu, X } from 'lucide-react';
-import { useOwnerData } from '../../../Context/Owner/OwnerDataContext.js';
+import { Menu, X } from 'lucide-react';
 import useSignOut from '../../../Hooks/useSignOut.jsx';
 import Navbar from '../../OtherNavbar/Navbar.jsx';
 import { cx } from '../../../utils/ownerUtils.js';
@@ -16,56 +15,7 @@ const NAV = [
 ];
 const isActive = (to, path) => (to === '/owner' ? path === '/owner' : path.startsWith(to));
 
-function NotificationBell() {
-  const { notifications, markNotificationsRead } = useOwnerData();
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const hasUnread = notifications.some((n) => n.unread);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => !ref.current?.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label="Notifications"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen((o) => !o);
-          if (!open) markNotificationsRead();
-        }}
-        className="relative flex size-[20px] items-center justify-center text-[#64748B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
-      >
-        <Bell size={20} strokeWidth={1.5} />
-        {hasUnread && <span className="absolute -right-[1px] -top-[1px] size-[8px] rounded-full bg-[#2563EB]" />}
-      </button>
-      {open && (
-        <div className="absolute right-0 top-[32px] z-40 flex w-[min(320px,calc(100vw-32px))] flex-col gap-[12px] rounded-[16px] border border-[#E2E8F0] bg-white p-[16px] shadow-lg">
-          <p className="text-[14px] font-bold text-[#17243B]">Notifications</p>
-          {notifications.map((n) => (
-            <div key={n.id} className="rounded-[10px] bg-[#F5F7FB] p-[12px] text-[13px] text-[#17243B]">
-              <p className="mb-[4px] font-bold">{n.title}</p>
-              <p className="text-[#64748B]">{n.body}</p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function OwnerLayout() {
-  const { support } = useOwnerData();
   const { pathname } = useLocation();
   const signOut = useSignOut();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -95,7 +45,6 @@ export default function OwnerLayout() {
             <Menu size={22} strokeWidth={1.75} />
           </button>
         }
-        notificationContent={<NotificationBell />}
       />
 
       <div className="flex flex-1 items-start lg:min-h-[948px]">
@@ -136,9 +85,9 @@ export default function OwnerLayout() {
             </ul>
           </nav>
           <p className="text-[13px] text-[#64748B]">
-            <a href={`mailto:${support.email}`} className="hover:text-[#17243B]">
+            <Link to="/contact_us" className="hover:text-[#17243B]">
               Help center
-            </a>
+            </Link>
             {' · '}
             <button type="button" onClick={signOut} className="hover:text-[#17243B]">
               Sign out

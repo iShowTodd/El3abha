@@ -97,7 +97,6 @@ const historyRow = {
   paid: 120,
   totalPrice: 600,
   status: "pending",
-  canCancel: true,
 };
 
 // One row of the owner bookings table

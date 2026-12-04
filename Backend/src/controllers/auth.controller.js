@@ -56,7 +56,7 @@ exports.signup = async (req, res, next) => {
 
   const hashedPass = await bcrypt.hash(password, 12);
 
-  const user = await User.select("id", "name", "email", "phone", "role").create(
+  const user = await User.select("id", "name", "email", "phone", "role", "createdAt").create(
     {
       name,
       email,

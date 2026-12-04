@@ -34,7 +34,7 @@ export default function useBookingLogic() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const payment = stadium ? calculatePayment(stadium.price, stadium.depositPercent) : null;
+  const payment = stadium ? calculatePayment(stadium.slotPrice, stadium.depositPercent) : null;
   const isBookingMissing =
     !stadium || !date || !Number.isInteger(hour) || !payment;
 
@@ -101,19 +101,16 @@ export default function useBookingLogic() {
     if (Object.keys(nextErrors).length > 0 || !receipt) return;
 
     setSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    addBooking({
-      stadium,
-      date,
-      hour,
-      total: payment.total,
-      paid: payment.deposit,
-      playerDetails: form,
-      receipt,
-    });
-    setSubmitting(false);
-    setSubmitted(true);
-    showAlert("Booking request submitted!", "success");
+    try {
+      await addBooking({ stadium, date, hour, playerDetails: form, receipt });
+      setSubmitted(true);
+      showAlert("Booking request submitted!", "success");
+    } catch (error) {
+      // e.g. "This slot is already booked" or a phone number the server rejects
+      showAlert(error.message, "error");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return {

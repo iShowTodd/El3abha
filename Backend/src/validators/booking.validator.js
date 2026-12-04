@@ -102,7 +102,7 @@ exports.myBookingsValidator = [
   validate,
 ];
 
-// GET /bookings/:id  and  PATCH /bookings/:id/cancel
+// GET /bookings/:id
 exports.bookingIdValidator = [idParam("id"), validate];
 
 // GET /bookings/venue/:venueId?status=

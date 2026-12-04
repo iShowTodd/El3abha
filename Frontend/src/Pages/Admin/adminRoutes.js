@@ -7,8 +7,5 @@ export const ADMIN_ROUTES = {
   users: `${ADMIN_ROOT}/users`,
   approvals: `${ADMIN_ROOT}/approvals`,
   bookings: `${ADMIN_ROOT}/bookings`,
-  categories: `${ADMIN_ROOT}/categories`,
-  complaints: `${ADMIN_ROOT}/complaints`,
-  reports: `${ADMIN_ROOT}/reports`,
-  settings: `${ADMIN_ROOT}/settings`,
+  messages: `${ADMIN_ROOT}/messages`,
 };

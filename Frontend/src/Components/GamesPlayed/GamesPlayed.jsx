@@ -5,7 +5,7 @@ import GamesPlayedLogic from "./GamesPlayedLogic.jsx";
 import BookingRow, { TABLE_COLUMNS } from "./BookingRow.jsx";
 import EmptyGamesMessage from "./EmptyGamesMessage.jsx";
 
-export default function GamesPlayed({ bookings, onCancel, onDetails, expandable = false, className = ""}) {
+export default function GamesPlayed({ bookings, onDetails, expandable = false, className = ""}) {
   const {
     activeFilter,
     tabItems,
@@ -54,7 +54,6 @@ export default function GamesPlayed({ bookings, onCancel, onDetails, expandable 
                 key={booking.id}
                 booking={booking}
                 onShowDetails={handleShowDetails}
-                onCancel={onCancel}
                 onBookAgain={handleBookAgain}
               />
             ))}

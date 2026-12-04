@@ -4,7 +4,7 @@ import CheckboxField from "../../../../Components/Fields/CheckboxField.jsx";
 import { toggleIn } from "./filterData.jsx";
 
 //API
-import { sportsList, facilitiesList, PRICE_MIN, PRICE_MAX, PRICE_STEP} from "../../../../Data/MockStadiums.js";
+import { sportsList, facilitiesList, PRICE_MIN, PRICE_MAX, PRICE_STEP } from "../../../../api/catalog.js";
 import { egyptLocations } from "../../../../Data/locationData.js";
 
 function CheckGroup({ title, options, selected, onToggle }) {

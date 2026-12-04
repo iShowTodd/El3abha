@@ -1,10 +1,10 @@
-import { formatRange, formatDayWithWeekday } from "../../../utils/bookingUtils.js";
+import { formatDuration, formatRange, formatDayWithWeekday } from "../../../utils/bookingUtils.js";
 
 export default function BookingSummary({ stadium, date, hour, payment }) {
   const summaryRows = [
     { label: "Date", value: formatDayWithWeekday(date) },
-    { label: "Time", value: formatRange(hour) },
-    { label: "Duration", value: "1 hour" },
+    { label: "Time", value: formatRange(hour, hour + stadium.durationHours) },
+    { label: "Duration", value: formatDuration(hour, hour + stadium.durationHours) },
   ];
   const paymentRows = [
     { label: "Total", value: `EGP ${payment.total}` },

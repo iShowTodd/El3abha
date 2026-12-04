@@ -60,7 +60,7 @@ export default function useSignUp() {
         form:
           err.message === "EMAIL_EXISTS"
             ? "An account with this email already exists"
-            : "Something went wrong. Please try again.",
+            : err.message,
       });
     } finally {
       setSubmitting(false);

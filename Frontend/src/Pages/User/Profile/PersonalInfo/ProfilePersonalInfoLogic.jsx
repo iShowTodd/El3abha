@@ -8,7 +8,6 @@ function pickProfileFields(user) {
     name: user?.name ?? "",
     phone: user?.phone ?? "",
     email: user?.email ?? "",
-    city: user?.city ?? "",
   };
 }
 
@@ -75,9 +74,10 @@ export default function useProfilePersonalInfoLogic({ user, updateUser }) {
       setSavedForm(trimmed);
       setSaveStatus("saved");
       showAlert("Profile updated successfully!", "success");
-    } catch {
+    } catch (error) {
       setSaveStatus("idle");
-      setErrorMessage("Couldn't save your changes. Try again.");
+      // e.g. "Email already exists" or "Phone must be a valid Egyptian mobile number"
+      setErrorMessage(error.message || "Couldn't save your changes. Try again.");
     }
   }
 

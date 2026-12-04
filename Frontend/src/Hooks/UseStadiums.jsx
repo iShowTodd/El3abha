@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
+import { getStadiums } from "../services/playerService.js";
 
-import { mockStadiums } from "../Data/MockStadiums.js"; //API
-
+// Every approved and active stadium (GET /venues)
 export default function useStadiums() {
   const [stadiums, setStadiums] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -10,22 +10,10 @@ export default function useStadiums() {
   useEffect(() => {
     let active = true;
 
-    async function getStadiums() {
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        if (active) {
-          setStadiums(mockStadiums);
-          setLoading(false);
-        }
-      } catch {
-        if (active) {
-          setError(true);
-          setLoading(false);
-        }
-      }
-    }
-
-    getStadiums();
+    getStadiums()
+      .then((list) => active && setStadiums(list))
+      .catch(() => active && setError(true))
+      .finally(() => active && setLoading(false));
 
     return () => {
       active = false;

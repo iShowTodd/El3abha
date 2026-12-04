@@ -54,19 +54,6 @@ exports.listBookingsValidator = [
   validate,
 ];
 
-// PATCH /owners/bookings/:id/cancel
-exports.cancelBookingValidator = [
-  id("id", "booking id"),
-  body("reason")
-    .trim()
-    .notEmpty()
-    .withMessage("reason is required")
-    .bail()
-    .isLength({ min: 5, max: 500 })
-    .withMessage("reason must be 5-500 characters"),
-  validate,
-];
-
 // GET /owners/availability?venueId=&from=
 exports.availabilityValidator = [
   query("venueId")

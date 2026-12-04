@@ -79,3 +79,19 @@ exports.allowedTo =
     }
     next();
   };
+
+// For public routes that also accept signed in users (e.g. the contact form):
+// sets req.user when a valid token is sent, otherwise carries on as a guest.
+exports.optionalAuth = async (req, res, next) => {
+  const header = req.headers.authorization || "";
+  if (!header.startsWith("Bearer ")) return next();
+
+  try {
+    const decoded = jwt.verify(header.split(" ")[1], process.env.JWT_ACCESS_SECRET);
+    const user = await User.first({ id: decoded.userId });
+    if (user && user.isActive) req.user = user;
+  } catch {
+    // a bad or expired token on a public route is the same as no token
+  }
+  next();
+};

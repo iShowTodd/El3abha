@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../Context/Auth/AuthContext.js";
 import { useFavorites } from "../../../Context/Favorites/FavoritesContext.js";
 import { useBookings } from "../../../Context/Booking/BookingContext.js";
-import useCancelBooking from "../../../Hooks/useCancelBooking.jsx";
 import { UPCOMING_STATUSES } from "../../../Components/GamesPlayed/GamesPlayedLogic.jsx";
 import { formatMonthDay, getFirstName, getGamesThisMonth } from "../../../utils/bookingUtils.js";
 
@@ -13,7 +12,6 @@ export default function useBookingHistoryLogic() {
   const { user } = useAuth();
   const { favoriteIds } = useFavorites();
   const { bookings, loading } = useBookings();
-  const cancel = useCancelBooking();
 
   const [detailsTarget, setDetailsTarget] = useState(null);
   const [dismissedRouteId, setDismissedRouteId] = useState(null);
@@ -76,6 +74,5 @@ export default function useBookingHistoryLogic() {
     goAgain,
     openDetails: setDetailsTarget,
     closeDetails,
-    ...cancel,
   };
 }

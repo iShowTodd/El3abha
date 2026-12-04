@@ -1,6 +1,7 @@
 const AppError = require("../utils/apperr");
 const { sendSuccess } = require("../utils/apiResponse");
 const { getRating } = require("../utils/rating");
+const { getBookingTimes } = require("../utils/bookingTime");
 const ApiFeatures = require("../utils/ApiFeatures");
 const db = require("../prismaClient");
 
@@ -57,16 +58,17 @@ exports.addReview = async (req, res) => {
   const venue = await Venue.whereUnique({ id: venueId }).first();
   if (!venue) throw new AppError("Venue not found", 404);
 
-  // did this player play here? (a confirmed booking on a past day)
-  const today = new Date(new Date().toLocaleDateString("en-CA")); // today at 00:00
-  const playedBookings = await Booking.where({
+  // did this player play here? (a confirmed booking whose game has ended)
+  const confirmed = await Booking.where({
     playerId: req.user.id,
     venueId,
     status: "confirmed",
-  })
-    .where((b) => b.date.lt(today))
-    .all();
-  if (playedBookings.length === 0) {
+  }).all();
+  const now = new Date();
+  const played = confirmed.some(
+    (booking) => getBookingTimes({ ...booking, venue }).end < now,
+  );
+  if (!played) {
     throw new AppError("You can only review a venue after playing there", 403);
   }
 

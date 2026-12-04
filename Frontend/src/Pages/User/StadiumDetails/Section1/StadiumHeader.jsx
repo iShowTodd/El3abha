@@ -1,4 +1,5 @@
 import Header from "../../../../Components/Header.jsx";
+import { formatRating } from "../../../../utils/bookingUtils.js";
 
 import heartFilled from "../../../../assets/icons/heart.svg";
 import heartOutline from "../../../../assets/icons/empty_heart.svg";
@@ -8,8 +9,8 @@ export default function StadiumHeader({ stadium, isFavorite, onToggleFavorite })
   const subtitle = (
     <span className="flex flex-wrap items-center gap-x-[6px]">
       <img src={pinIcon} alt="" className="size-[16px] object-contain" />
-      {stadium.area}, {stadium.city} · {stadium.sport} · ★ {stadium.rating} (
-      {stadium.reviews} reviews)
+      {stadium.area}, {stadium.city} · {stadium.sport} ·{" "}
+      {formatRating(stadium.rating, stadium.reviews)}
     </span>
   );
 

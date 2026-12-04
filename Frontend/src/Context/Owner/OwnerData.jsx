@@ -1,75 +1,59 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { OwnerDataContext } from './OwnerDataContext.js';
+import { useAuth } from '../Auth/AuthContext.js';
+import useLoad from '../../Hooks/useLoad.js';
+import { toOwnerStadium } from '../../api/mappers.js';
 import * as api from '../../services/ownerService.js';
 
+// Shared by every owner page: the owner's stadiums.
+// Each page loads its own data (bookings, earnings, ...) from ownerService.
 export function OwnerDataProvider({ children }) {
+  const { user } = useAuth();
   const { pathname } = useLocation();
+  const isOwner = user?.role === 'owner';
   const isOwnerRoute = pathname === '/owner' || pathname.startsWith('/owner/');
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    let off = false;
-    api.getWorkspace().then((d) => !off && setData(d)).catch((e) => !off && setError(e));
-    return () => {
-      off = true;
-    };
-  }, []);
+  const load = useCallback(async () => {
+    if (!isOwner) return null;
+    const venues = await api.getMyStadiums();
+    return { stadiums: venues.map(toOwnerStadium) };
+  }, [isOwner]);
+  const { data, error, reload } = useLoad(load);
 
   const actions = useMemo(
     () => ({
-      async saveStadium(draft) {
-        const saved = await api.saveStadium(draft);
-        const isNew = !saved.id;
-        const record = isNew
-          ? { ...saved, id: `s${Date.now()}`, status: 'pending', rating: 0, reviews: 0, bookingsByMonth: {} }
-          : saved;
-        setData((cur) => ({
-          ...cur,
-          stadiums: isNew
-            ? [...cur.stadiums, record]
-            : cur.stadiums.map((s) => (s.id === record.id ? { ...s, ...record } : s)),
-        }));
-        return record;
-      },
+      refresh: reload,
       async setStadiumStatus(id, status) {
-        await api.setStadiumStatus(id, status);
-        setData((cur) => ({ ...cur, stadiums: cur.stadiums.map((s) => (s.id === id ? { ...s, status } : s)) }));
-      },
-      async cancelBooking(id, reason) {
-        await api.cancelBooking(id, reason);
-        setData((cur) => ({
-          ...cur,
-          bookings: cur.bookings.map((b) => (b.id === id ? { ...b, status: 'cancelled', cancelReason: reason } : b)),
-        }));
-      },
-      async blockSlot(stadiumId, key, reason) {
-        await api.blockSlot(stadiumId, key, reason);
-        setData((cur) => ({
-          ...cur,
-          slotOverrides: {
-            ...cur.slotOverrides,
-            [stadiumId]: { ...(cur.slotOverrides[stadiumId] || {}), [key]: { status: 'blocked', label: `Blocked · ${reason}` } },
-          },
-        }));
-      },
-      async saveOpeningHours(id, hours) {
-        await api.saveOpeningHours(id, hours);
-        setData((cur) => ({ ...cur, stadiums: cur.stadiums.map((s) => (s.id === id ? { ...s, ...hours } : s)) }));
-      },
-      async savePayout(payout) {
-        const saved = await api.savePayout(payout);
-        setData((cur) => ({ ...cur, payout: saved }));
-      },
-      markNotificationsRead() {
-        setData((cur) => ({ ...cur, notifications: cur.notifications.map((n) => ({ ...n, unread: false })) }));
+        if (status === 'paused') await api.pauseStadium(id);
+        else await api.resumeStadium(id);
+        reload();
       },
     }),
-    [],
+    [reload],
   );
 
-  if (isOwnerRoute && error) return <p className="p-10 text-[14px] text-[#C0353F]">We couldn’t load your venues. Refresh the page to try again.</p>;
-  if (isOwnerRoute && !data) return <p className="p-10 text-[14px] text-[#64748B]">Loading your venues…</p>;
-  return <OwnerDataContext.Provider value={data ? { ...data, ...actions } : null}>{children}</OwnerDataContext.Provider>;
+  const value = useMemo(() => {
+    if (!isOwner || !data) return null;
+    return {
+      owner: { name: user.name, firstName: user.name.split(' ')[0] },
+      stadiums: data.stadiums,
+      ...actions,
+    };
+  }, [isOwner, data, user, actions]);
+
+  if (isOwner && isOwnerRoute && !value) {
+    if (error) {
+      return (
+        <div className="p-10 text-[14px]">
+          <p className="text-[#C0353F]">We couldn’t load your venues. {error.message}</p>
+          <button type="button" onClick={reload} className="mt-3 font-bold text-[#2563EB] hover:underline">
+            Try again
+          </button>
+        </div>
+      );
+    }
+    return <p className="p-10 text-[14px] text-[#64748B]">Loading your venues…</p>;
+  }
+  return <OwnerDataContext.Provider value={value}>{children}</OwnerDataContext.Provider>;
 }

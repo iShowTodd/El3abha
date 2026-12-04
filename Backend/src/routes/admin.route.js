@@ -13,6 +13,11 @@ const {
   rejectVenueValidator,
 } = require("../validators/venue.validator");
 const { bookingIdValidator } = require("../validators/booking.validator");
+const {
+  listMessagesValidator,
+  updateMessageValidator,
+  messageIdValidator,
+} = require("../validators/contact.validator");
 
 const {
   getOverview,
@@ -26,6 +31,11 @@ const {
 // reused from the other controllers
 const { approveVenue, rejectVenue } = require("../controllers/venue.controller");
 const { getBookingDetails } = require("../controllers/booking.controller");
+const {
+  listMessages,
+  updateMessageStatus,
+  deleteMessage,
+} = require("../controllers/contact.controller");
 
 const router = Router();
 
@@ -49,5 +59,10 @@ router.patch("/venues/:id/reject", rejectVenueValidator, rejectVenue);
 // Bookings page
 router.get("/bookings", listBookingsValidator, listBookings);
 router.get("/bookings/:id", bookingIdValidator, getBookingDetails);
+
+// Messages page ("Contact us" inbox)
+router.get("/messages", listMessagesValidator, listMessages);
+router.patch("/messages/:id", updateMessageValidator, updateMessageStatus);
+router.delete("/messages/:id", messageIdValidator, deleteMessage);
 
 module.exports = router;

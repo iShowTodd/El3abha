@@ -19,3 +19,31 @@ exports.sendEmail = async ({ to, resetCode }) => {
 
   return data;
 };
+
+// "<b>" -> "&lt;b&gt;" so a message can't inject HTML into the email
+const escapeHtml = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Tells the support inbox about a new "Contact us" message.
+// Only sends when SUPPORT_EMAIL (and RESEND_API_KEY) are set.
+exports.sendContactNotification = async (msg) => {
+  const to = process.env.SUPPORT_EMAIL;
+  if (!to || !process.env.RESEND_API_KEY) return null;
+
+  const { data, error } = await resend.emails.send({
+    from: "El3abha <onboarding@resend.dev>",
+    to,
+    replyTo: msg.email || undefined,
+    subject: `New contact message from ${msg.name}`,
+    html: `
+    <h2>New message #${msg.id}</h2>
+    <p><b>Name:</b> ${escapeHtml(msg.name)}</p>
+    <p><b>Phone:</b> ${escapeHtml(msg.phone)}</p>
+    ${msg.email ? `<p><b>Email:</b> ${escapeHtml(msg.email)}</p>` : ""}
+    <p style="white-space:pre-wrap">${escapeHtml(msg.message)}</p>
+  `,
+  });
+
+  if (error) throw new Error(error.message);
+  return data;
+};

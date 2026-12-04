@@ -8,10 +8,7 @@ const links = [
   { label: "Users & owners", to: ADMIN_ROUTES.users },
   { label: "Stadium approvals", to: ADMIN_ROUTES.approvals },
   { label: "Bookings", to: ADMIN_ROUTES.bookings },
-  { label: "Sports categories", to: ADMIN_ROUTES.categories },
-  { label: "Complaints", to: ADMIN_ROUTES.complaints },
-  { label: "Reports", to: ADMIN_ROUTES.reports },
-  { label: "Settings", to: ADMIN_ROUTES.settings },
+  { label: "Messages", to: ADMIN_ROUTES.messages },
 ];
 
 const itemClass = "block py-[10px] text-sm transition-colors hover:text-blue-600";

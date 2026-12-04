@@ -1,4 +1,5 @@
 import heartFilled from "../assets/icons/heart.svg";
+import { formatRating } from "../utils/bookingUtils.js";
 import heartOutline from "../assets/icons/empty_heart.svg";
 import pinIcon from "../assets/icons/pin_location.svg";
 import { useNavigate } from "react-router-dom";
@@ -44,7 +45,7 @@ export default function StadiumCard({
         </h3>
 
         <p className="text-[12px] sm:text-[13px] font-semibold text-[#2563EB]">
-          {stadium.sport} · ★ {stadium.rating} ({stadium.reviews} reviews)
+          {stadium.sport} · {formatRating(stadium.rating, stadium.reviews)}
         </p>
 
         <p className="flex items-center gap-[6px] text-[12px] sm:text-[13px] text-[#64748B]">

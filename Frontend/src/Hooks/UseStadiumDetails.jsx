@@ -1,101 +1,92 @@
-import { useState, useEffect } from "react";
-
-//API
-import { mockStadiumDetails, mockReviews, getMockBookedHours } from "../Data/MockStadiumDetails.js";
+import { useState, useEffect, useCallback } from "react";
+import { getFreeHours, getReviews, getStadium } from "../services/playerService.js";
 
 const REVIEWS_PAGE_SIZE = 3;
 
+// One stadium, its reviews, and the free start times of `date`
 export default function useStadiumDetails(id, date) {
   const [stadium, setStadium] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const [bookedHours, setBookedHours] = useState(null);
+  const [freeHours, setFreeHours] = useState(null);
   const [hoursLoading, setHoursLoading] = useState(true);
 
-  const [reviews, setReviews] = useState([]);
-  const [reviewsTotal, setReviewsTotal] = useState(0);
-  const [reviewsPage, setReviewsPage] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [allReviews, setAllReviews] = useState([]);
+  const [reviewsShown, setReviewsShown] = useState(REVIEWS_PAGE_SIZE);
 
   useEffect(() => {
     let active = true;
 
-    async function getStadium() {
+    async function load() {
       await Promise.resolve();
       if (!active) return;
-
       setLoading(true);
-
       try {
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        if (!id) throw new Error("No stadium id");
+        const [found, reviews] = await Promise.all([getStadium(id), getReviews(id)]);
         if (active) {
-          setStadium(mockStadiumDetails[id] ?? null);
-          setReviews(mockReviews.slice(0, REVIEWS_PAGE_SIZE));
-          setReviewsTotal(mockReviews.length);
-          setReviewsPage(1);
-          setLoading(false);
+          setStadium(found);
+          setAllReviews(reviews);
+          setReviewsShown(REVIEWS_PAGE_SIZE);
         }
       } catch {
+        if (active) setStadium(null); // not found (or not bookable any more)
+      } finally {
         if (active) setLoading(false);
       }
     }
 
-    getStadium();
+    load();
 
     return () => {
       active = false;
     };
   }, [id]);
 
+  // after the player rates: new average on the stadium + the new review in the list
+  const refreshReviews = useCallback(async () => {
+    const [found, reviews] = await Promise.all([getStadium(id), getReviews(id)]);
+    setStadium(found);
+    setAllReviews(reviews);
+  }, [id]);
+
+  // refetch the free times only when the stadium id or date changes
+  const stadiumId = stadium?.id;
   useEffect(() => {
-    if (!stadium) return;
+    if (!stadiumId || !date) return;
     let active = true;
 
-    async function getBooked() {
+    async function loadHours() {
       await Promise.resolve();
       if (!active) return;
-
       setHoursLoading(true);
       try {
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        if (active) {
-          setBookedHours(getMockBookedHours(stadium.id, date));
-          setHoursLoading(false);
-        }
+        const hours = await getFreeHours(stadiumId, date);
+        if (active) setFreeHours(hours);
       } catch {
-        if (active) {
-          setBookedHours([]);
-          setHoursLoading(false);
-        }
+        if (active) setFreeHours([]);
+      } finally {
+        if (active) setHoursLoading(false);
       }
     }
 
-    getBooked();
+    loadHours();
 
     return () => {
       active = false;
     };
-  }, [stadium, date]);
-
-  async function loadMoreReviews() {
-    setLoadingMore(true);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const nextPage = reviewsPage + 1;
-    const start = (nextPage - 1) * REVIEWS_PAGE_SIZE;
-    const nextItems = mockReviews.slice(start, start + REVIEWS_PAGE_SIZE);
-    setReviews((prev) => [...prev, ...nextItems]);
-    setReviewsPage(nextPage);
-    setLoadingMore(false);
-  }
+  }, [stadiumId, date]);
 
   return {
     stadium,
-    bookedHours,
+    freeHours,
     hoursLoading,
-    reviews,
-    reviewsTotal,
+    allReviews,
+    refreshReviews,
+    reviews: allReviews.slice(0, reviewsShown),
+    reviewsTotal: allReviews.length,
     loading,
-    loadingMore,
-    loadMoreReviews,
+    loadingMore: false,
+    loadMoreReviews: () => setReviewsShown((n) => n + REVIEWS_PAGE_SIZE),
   };
 }

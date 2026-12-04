@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBookings } from "../../../Context/Booking/BookingContext.js";
 import { useAlert } from "../../../Context/Alert/AlertContext.js";
-import useCancelBooking from "../../../Hooks/useCancelBooking.jsx";
 import useSignOut from "../../../Hooks/useSignOut.jsx";
 import {
   copyUser,
@@ -16,21 +15,11 @@ const sections = [
   { id: "games-played", label: "Games played" },
 ];
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function useProfileLogic({ authUser, updateAuthUser }) {
   const navigate = useNavigate();
   const signOut = useSignOut();
   const { bookings } = useBookings();
   const { showAlert } = useAlert();
-  const cancel = useCancelBooking();
 
   const [user, setUser] = useState(() => copyUser(authUser));
   const [activeSection, setActiveSection] = useState(sections[0].id);
@@ -73,12 +62,11 @@ export default function useProfileLogic({ authUser, updateAuthUser }) {
       return;
     }
     try {
-      const photoDataUrl = await readFileAsDataUrl(file);
-      const updatedUser = await saveProfilePhoto(user.id, photoDataUrl);
+      const updatedUser = await saveProfilePhoto(user.id, file);
       updateUser(updatedUser);
       showAlert("Profile photo updated!", "success");
-    } catch {
-      showAlert("Couldn't update photo. Try again.", "error");
+    } catch (error) {
+      showAlert(error.message || "Couldn't update photo. Try again.", "error");
     }
   }
 
@@ -99,6 +87,5 @@ export default function useProfileLogic({ authUser, updateAuthUser }) {
     handlePickPhoto,
     goHelp: () => navigate("/contact_us"),
     handleDeleteAccount,
-    ...cancel,
   };
 }

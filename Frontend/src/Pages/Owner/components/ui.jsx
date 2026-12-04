@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useState } from 'react';
+import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { ToastContext } from '../../../Context/Owner/ToastContext.js';
-import { cx } from '../../../utils/ownerUtils.js';
+import { cx, dayLabel, egp } from '../../../utils/ownerUtils.js';
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40';
 
@@ -104,13 +105,20 @@ export function Notice({ tone = 'blue', title, children }) {
   );
 }
 
-/** Placeholder chart box exactly as drawn in the design ("Building RevenueChart"). */
-export function RevenueChart() {
+/** Earnings per day as simple bars. daily: { "2026-12-01": 1200, ... } */
+export function RevenueChart({ daily = {} }) {
+  const days = Object.entries(daily);
+  const max = Math.max(1, ...days.map(([, amount]) => amount));
   return (
-    <div role="img" aria-label="Revenue chart placeholder" className="relative h-[120px] w-[240px] shrink-0 overflow-hidden rounded-[12px] border border-[#e4e4e7] bg-[#f7f7f8]">
-      <div className="absolute left-[-1px] top-[-1px] h-[8px] w-[130px] rounded-[4px] bg-[#e4e4e7]" />
-      <div className="absolute left-[-1px] top-[-1px] h-[54px] w-[210px] rounded-[8px] bg-[#ecedef]" />
-      <div className="absolute left-[-1px] top-[-1px] h-[8px] w-[80px] rounded-[4px] bg-[#e4e4e7]" />
+    <div role="img" aria-label="Earnings per day" className="flex h-[120px] w-full items-end gap-[4px] rounded-[12px] bg-[#F5F7FB] p-[8px]">
+      {days.map(([day, amount]) => (
+        <div
+          key={day}
+          title={`${dayLabel(day)} · ${egp(amount)}`}
+          className={cx("min-w-[3px] flex-1 rounded-t-[4px]", amount ? "bg-[#2563EB]" : "bg-[#E2E8F0]")}
+          style={{ height: `${Math.max(4, (amount / max) * 100)}%` }}
+        />
+      ))}
     </div>
   );
 }
@@ -219,22 +227,59 @@ export function Modal({ title, onClose, children, footer }) {
 }
 
 // ── Toast ───────────────────────────────────────────────────────────────────
+// toast('Changes saved')  ·  toast(err.message, 'error')  ·  toast('Nothing changed yet.', 'info')
+const TOAST_TYPES = {
+  success: { Icon: CircleCheck, box: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]', icon: 'text-[#16A34A]' },
+  error: { Icon: CircleAlert, box: 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]', icon: 'text-[#DC2626]' },
+  info: { Icon: Info, box: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A8A]', icon: 'text-[#2563EB]' },
+};
+
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
-  const show = useCallback((message) => setToast({ message, id: Date.now() }), []);
+  const show = useCallback((message, type = 'success') => setToast({ message, type, id: Date.now() }), []);
   useEffect(() => {
     if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 3200);
+    // errors stay a little longer so there is time to read them
+    const t = setTimeout(() => setToast(null), toast.type === 'error' ? 5000 : 3200);
     return () => clearTimeout(t);
   }, [toast]);
+
+  const style = toast ? TOAST_TYPES[toast.type] ?? TOAST_TYPES.success : null;
   return (
     <ToastContext.Provider value={show}>
       {children}
       {toast && (
-        <div role="status" className="fixed bottom-[24px] left-1/2 z-[60] -translate-x-1/2 rounded-[10px] bg-ink px-[16px] py-[12px] text-[13px] font-bold text-white shadow-lg">
-          {toast.message}
+        <div
+          key={toast.id}
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          className={cx(
+            'fixed bottom-[24px] left-1/2 z-[60] flex w-[min(420px,calc(100vw-32px))] -translate-x-1/2 items-start gap-[10px] rounded-[12px] border px-[16px] py-[12px] text-[14px] font-semibold shadow-[0_10px_30px_rgba(23,36,59,0.15)]',
+            style.box,
+          )}
+        >
+          <style.Icon size={20} strokeWidth={2} className={cx('mt-[1px] shrink-0', style.icon)} aria-hidden="true" />
+          <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss message"
+            className={cx('shrink-0 rounded opacity-60 transition-opacity hover:opacity-100', focusRing)}
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
     </ToastContext.Provider>
+  );
+}
+
+// ── Loading / error state of a page ─────────────────────────────────────────
+export function PageStatus({ error, onRetry }) {
+  if (!error) return <p className="text-[14px] text-[#64748B]">Loading…</p>;
+  return (
+    <div className="flex flex-col items-start gap-[12px]">
+      <p role="alert" className="text-[14px] text-[#C0353F]">{error.message}</p>
+      {onRetry && <Button onClick={onRetry}>Try again</Button>}
+    </div>
   );
 }

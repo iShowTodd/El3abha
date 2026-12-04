@@ -93,12 +93,15 @@ const findOwnedVenue = async (req) => {
   return venue;
 };
 
+// POST /venues  (form-data) -> photos in "images" (up to 10, the first one is the cover)
 exports.createVenue = async (req, res, next) => {
-  let publicId;
+  const publicIds = [];
 
   try {
-    const result = await uploadToCloudinary(req.file.buffer, "venues");
-    publicId = result.public_id;
+    for (const file of req.files) {
+      const result = await uploadToCloudinary(file.buffer, "venues");
+      publicIds.push(result.public_id);
+    }
 
     const {
       name,
@@ -140,7 +143,12 @@ exports.createVenue = async (req, res, next) => {
       closingTime,
       instapayAddress: instapayAddress || null,
       photos: (photos) =>
-        photos.create([{ imageUrl: getOptimizedImageUrl(publicId), publicId }]),
+        photos.create(
+          publicIds.map((publicId) => ({
+            imageUrl: getOptimizedImageUrl(publicId),
+            publicId,
+          })),
+        ),
     });
 
     return sendSuccess(
@@ -150,9 +158,10 @@ exports.createVenue = async (req, res, next) => {
       201,
     );
   } catch (error) {
-    if (publicId) {
-      await deleteFromCloudinary(publicId).catch(console.error);
-    }
+    // the venue was not saved, so delete the photos already uploaded
+    await Promise.all(
+      publicIds.map((publicId) => deleteFromCloudinary(publicId).catch(console.error)),
+    );
     next(error);
   }
 };
@@ -170,7 +179,10 @@ exports.getVenue = async (req, res, next) => {
     return next(new AppError("Venue ID is required", 400));
   }
 
-  const venue = await Venue.whereUnique({ id }).first();
+  const venue = await Venue.whereUnique({ id })
+    .include("photos", (photo) => photo.select("id", "imageUrl"))
+    .include("reviews", (review) => review.select("rating"))
+    .first();
 
   if (!venue) {
     return next(new AppError("No venue found with that ID", 404));
@@ -184,9 +196,11 @@ exports.getVenue = async (req, res, next) => {
     return next(new AppError("No venue found with that ID", 404));
   }
 
+  // the details page needs every photo and the average rating
+  const { reviews, ...details } = venue;
   return sendSuccess(
     res,
-    { data: { venue } },
+    { data: { venue: { ...details, ...getRating(venue) } } },
     "data retrieved successfully",
     200,
   );

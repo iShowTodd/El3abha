@@ -53,11 +53,17 @@ const notFound = fail("No such venue", "No venue found with that ID");
 const venueFormSchema = {
   type: "object",
   required: [
-    "image", "name", "description", "sportCategory", "pitchSize", "surface",
+    "images", "name", "description", "sportCategory", "pitchSize", "surface",
     "hourlyPrice", "city", "neighborhood", "streetAddress", "contactPhone",
   ],
   properties: {
-    image: { type: "string", format: "binary", description: "Cover photo: JPEG, PNG or WebP, max 5 MB" },
+    images: {
+      type: "array",
+      items: { type: "string", format: "binary" },
+      minItems: 1,
+      maxItems: 10,
+      description: "1-10 photos: JPEG, PNG or WebP, max 5 MB each. The first one is the cover.",
+    },
     name: { type: "string", minLength: 2, maxLength: 60, example: "Greenfield Arena" },
     description: { type: "string", minLength: 10, maxLength: 1000 },
     sportCategory: { $ref: "#/components/schemas/SportCategory" },
@@ -89,7 +95,8 @@ const createVenue = (opTags) => ({
       data: { venue: { ...ex.venue, status: "pending", photos: [{ ...ex.photo, publicId: "venues/abc123", venueId: 3 }] } },
     }),
     400: fail("Validation error (all messages joined with \", \")", {
-      noPhoto: "A venue photo is required",
+      noPhoto: "At least one venue photo is required",
+      tooMany: "A stadium can have up to 10 photos",
       name: "Name is required",
       sport: "Sport category must be one of: football, padel, basketball, tennis, squash, volleyball",
       price: "Hourly price must be a whole number between 1 and 100000",
@@ -234,7 +241,9 @@ module.exports = {
         security: [],
         parameters: [venueId],
         responses: {
-          200: ok("The stadium", "data retrieved successfully", { data: { venue: ex.venue } }),
+          200: ok("The stadium with its photos and average rating", "data retrieved successfully", {
+            data: { venue: { ...ex.venue, photos: [ex.photo], rating: 4.8, reviewsCount: 124 } },
+          }),
           400: fail("Bad id", badId),
           404: notFound,
         },

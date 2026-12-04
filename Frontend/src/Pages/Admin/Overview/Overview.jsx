@@ -1,12 +1,42 @@
 import { Link } from "react-router-dom";
 import StatCard from "../Components/StatCard.jsx";
 import Card from "../Components/Card.jsx";
-import { getOverviewData } from "../../../services/adminService.js";
+import LoadState from "../Components/LoadState.jsx";
+import useLoad from "../../../Hooks/useLoad.js";
+import { getOverview } from "../../../services/adminService.js";
 import { ADMIN_ROUTES } from "../adminRoutes.js";
+import { changeText, egp } from "../../../utils/ownerUtils.js";
 
-// Overview has no state or interaction logic, so it reads straight from the service layer.
+// where each kind of activity is handled
+const ACTIVITY_LINKS = {
+  stadium_submitted: { to: ADMIN_ROUTES.approvals, label: "Review" },
+  booking: { to: ADMIN_ROUTES.bookings, label: "View bookings" },
+  owner_joined: { to: ADMIN_ROUTES.users, label: "View account" },
+};
+
+const monthName = (month) =>
+  new Date(`${month}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
 export default function Overview() {
-  const { stats, actions, activity } = getOverviewData();
+  const { data, error, reload } = useLoad(getOverview);
+  if (!data) return <LoadState error={error} onRetry={reload} />;
+
+  const { cards, bookingActivity, actionRequired, recentActivity } = data;
+  const stats = [
+    {
+      label: "Active players",
+      value: cards.activePlayers.total,
+      note: `+${cards.activePlayers.joinedThisMonth} joined this month`,
+    },
+    { label: "Stadium owners", value: cards.owners.total, note: `+${cards.owners.joinedThisMonth} joined this month` },
+    { label: "Approved stadiums", value: cards.stadiums.approved, note: `${cards.stadiums.awaitingReview} awaiting review` },
+    {
+      label: "Bookings this month",
+      value: cards.bookingsThisMonth.total,
+      note: changeText(cards.bookingsThisMonth.changePercent),
+    },
+  ];
+  const daysWithGames = Object.keys(bookingActivity.daily).length;
 
   return (
     <div>
@@ -17,83 +47,57 @@ export default function Overview() {
 
       <div className="mt-6 grid grid-cols-4 gap-4">
         {stats.map((stat) => (
-          <StatCard
-            key={stat.label}
-            value={stat.value}
-            label={stat.label}
-            note={stat.note}
-          />
+          <StatCard key={stat.label} value={stat.value} label={stat.label} note={stat.note} />
         ))}
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-4">
         <Card className="col-span-2">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Platform booking activity
-          </h2>
-          <p className="mt-4 text-3xl font-semibold text-slate-900">
-            EGP 770,400
-          </p>
+          <h2 className="text-sm font-semibold text-slate-900">Platform booking activity</h2>
+          <p className="mt-4 text-3xl font-semibold text-slate-900">{egp(bookingActivity.grossBookingValue)}</p>
           <p className="mt-2 text-xs text-slate-500">
-            Gross venue booking value · October
+            Gross value of confirmed bookings · {monthName(bookingActivity.month)} · {daysWithGames} day
+            {daysWithGames === 1 ? "" : "s"} with games
           </p>
-          <div className="mt-4 h-24 w-40 rounded-lg bg-slate-100" />
         </Card>
 
-        <div className="space-y-4">
-          <Card>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Action required
-            </h2>
-            <ul className="mt-3 space-y-2 text-xs text-slate-600">
-              {actions.map((item) => (
-                <li key={item.label}>
-                  <Link to={ADMIN_ROUTES[item.routeKey]} className="hover:text-blue-600">
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link
-              to={ADMIN_ROUTES.approvals}
-              className="mt-4 block w-full rounded-lg bg-blue-600 py-2 text-center text-xs font-medium text-white"
-            >
-              Review approvals
-            </Link>
-          </Card>
-
-          <div className="rounded-xl bg-green-50 p-4 text-xs text-slate-600">
-            <p className="font-semibold text-green-700">
-              Platform operating normally
-            </p>
-            <p className="mt-2">
-              Payments, booking confirmations and email notifications are
-              healthy. Updated October 11 at 4:45 PM.
-            </p>
-          </div>
-        </div>
+        <Card>
+          <h2 className="text-sm font-semibold text-slate-900">Action required</h2>
+          <p className="mt-3 text-xs text-slate-600">
+            {actionRequired.stadiumApprovals
+              ? `${actionRequired.stadiumApprovals} stadium${actionRequired.stadiumApprovals > 1 ? "s" : ""} waiting for approval`
+              : "No stadiums are waiting for approval."}
+          </p>
+          <Link
+            to={ADMIN_ROUTES.approvals}
+            className="mt-4 block w-full rounded-lg bg-blue-600 py-2 text-center text-xs font-medium text-white"
+          >
+            Review approvals
+          </Link>
+        </Card>
       </div>
 
       <Card className="mt-4">
-        <h2 className="text-sm font-semibold text-slate-900">
-          Recent platform activity
-        </h2>
+        <h2 className="text-sm font-semibold text-slate-900">Recent platform activity</h2>
 
         <div className="mt-3">
-          {activity.map((item) => (
+          {recentActivity.length === 0 && (
+            <p className="py-6 text-center text-xs text-slate-500">No activity yet.</p>
+          )}
+          {recentActivity.map((item) => (
             <div
-              key={item.event}
+              key={`${item.type}-${item.id}`}
               className="flex items-center justify-between border-b border-slate-200 py-3 text-xs last:border-b-0"
             >
               <div>
-                <p className="text-slate-900">{item.event}</p>
-                <p className="mt-0.5 text-slate-600">{item.details}</p>
+                <p className="text-slate-900">{item.title}</p>
+                <p className="mt-0.5 text-slate-600">
+                  {item.name} · {item.detail} · {item.status} ·{" "}
+                  {new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                </p>
               </div>
-              <Link
-                to={ADMIN_ROUTES[item.routeKey]}
-                className="font-medium text-blue-600 hover:underline"
-              >
-                {item.actionLabel}
+              <Link to={ACTIVITY_LINKS[item.type].to} className="font-medium text-blue-600 hover:underline">
+                {ACTIVITY_LINKS[item.type].label}
               </Link>
             </div>
           ))}

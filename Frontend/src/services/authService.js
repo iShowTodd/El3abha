@@ -1,48 +1,90 @@
-import { mockUsers } from "../Data/Mockdata.js";
+import { api, ApiError, refreshAccessToken, setAccessToken } from "../api/client.js";
+import { toApiRole, toUser } from "../api/mappers.js";
 
-const MOCK_OTP = "123456"; // dev only
+// The pages show their own text for these error codes. Any other error keeps
+// the server's message (e.g. "Password must contain a number").
+function rethrow(error, codes) {
+  const code = codes[error.message];
+  if (code) throw new Error(code, { cause: error });
+  throw error;
+}
 
-const wait = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const findByEmail = (email) =>
-  mockUsers.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+export async function login(email, password) {
+  try {
+    const { user, token } = await api.post("/auth/login", { email: email.trim(), password });
+    setAccessToken(token);
+    return toUser(user);
+  } catch (error) {
+    rethrow(error, { "Invalid email or password": "INVALID_CREDENTIALS" });
+  }
+}
 
 export async function registerUser({ name, email, phone, password, role = "user" }) {
-  await wait();
-  if (findByEmail(email)) throw new Error("EMAIL_EXISTS");
-
-  const user = {
-    id: Date.now(),
-    name: name.trim(),
-    email: email.trim(),
-    phone: phone.trim(),
-    city: "",
-    memberSince: new Date().toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-    }),
-    photo: null,
-    role,
-    password,
-    bookings: [],
-  };
-  mockUsers.push(user);
-  return user;
+  try {
+    const data = await api.post("/auth/signup", {
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.replace(/[\s-]/g, ""),
+      password,
+      role: toApiRole(role),
+    });
+    setAccessToken(data.token);
+    return toUser(data.user);
+  } catch (error) {
+    rethrow(error, { "Email already exists": "EMAIL_EXISTS" });
+  }
 }
+
+export async function logout() {
+  try {
+    await api.post("/auth/logout");
+  } catch {
+    // already logged out on the server: nothing to do
+  } finally {
+    setAccessToken(null);
+  }
+}
+
+// On page load: use the refresh cookie to get a token, then load the user.
+// Returns null when there is no valid session.
+export async function restoreSession() {
+  const token = await refreshAccessToken();
+  if (!token) return null;
+  try {
+    const { user } = await api.get("/users/profile");
+    return toUser(user);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 0) throw error; // offline: let the app show it
+    setAccessToken(null);
+    return null;
+  }
+}
+
+// ---------- forgot password: email -> 6-digit code -> new password ----------
 
 export async function sendOtp(email) {
-  await wait();
-  if (!findByEmail(email)) throw new Error("NO_ACCOUNT");
+  await api.post("/auth/forgotPassword", { email: email.trim() });
 }
 
+// On success the server sets a short-lived reset cookie for /auth/resetPassword
 export async function verifyOtp(email, code) {
-  await wait();
-  if (code !== MOCK_OTP) throw new Error("INVALID_OTP");
+  try {
+    await api.post("/auth/verifyResetCode", { resetCode: code });
+  } catch (error) {
+    rethrow(error, {
+      "Reset code is invalid or has expired": "INVALID_OTP",
+      "Code must be 6 digits": "INVALID_OTP",
+    });
+  }
 }
 
 export async function resetPassword(email, code, newPassword) {
-  await verifyOtp(email, code);
-  const user = findByEmail(email);
-  if (!user) throw new Error("NO_ACCOUNT");
-  user.password = newPassword;
+  try {
+    await api.post("/auth/resetPassword", { password: newPassword, confirmPassword: newPassword });
+  } catch (error) {
+    rethrow(error, {
+      "Reset session expired. Please verify your code again": "INVALID_OTP",
+      "Invalid or expired reset session": "INVALID_OTP",
+    });
+  }
 }

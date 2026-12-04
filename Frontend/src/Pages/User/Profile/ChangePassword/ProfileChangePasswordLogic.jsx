@@ -54,7 +54,7 @@ export default function useProfileChangePasswordLogic({ user }) {
       setFieldErrors(
         e.message === "WRONG_PASSWORD"
           ? { current: "This isn't your current password." }
-          : { form: "Something went wrong. Try again." }
+          : { form: e.message || "Something went wrong. Try again." }
       );
     }
   }
