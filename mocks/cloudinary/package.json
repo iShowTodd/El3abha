@@ -1,0 +1,11 @@
+{
+  "name": "cloudinary-mock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dev-only fake of the Cloudinary upload API",
+  "main": "server.js",
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.0.0"
+  }
+}

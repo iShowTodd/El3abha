@@ -95,12 +95,15 @@ const findOwnedVenue = async (req) => {
 
 // POST /venues  (form-data) -> photos in "images" (up to 10, the first one is the cover)
 exports.createVenue = async (req, res, next) => {
-  const publicIds = [];
+  const uploadedPhotos = [];
 
   try {
     for (const file of req.files) {
       const result = await uploadToCloudinary(file.buffer, "venues");
-      publicIds.push(result.public_id);
+      uploadedPhotos.push({
+        publicId: result.public_id,
+        imageUrl: result.secure_url,
+      });
     }
 
     const {
@@ -144,8 +147,8 @@ exports.createVenue = async (req, res, next) => {
       instapayAddress: instapayAddress || null,
       photos: (photos) =>
         photos.create(
-          publicIds.map((publicId) => ({
-            imageUrl: getOptimizedImageUrl(publicId),
+          uploadedPhotos.map(({ publicId, imageUrl }) => ({
+            imageUrl,
             publicId,
           })),
         ),
@@ -160,7 +163,9 @@ exports.createVenue = async (req, res, next) => {
   } catch (error) {
     // the venue was not saved, so delete the photos already uploaded
     await Promise.all(
-      publicIds.map((publicId) => deleteFromCloudinary(publicId).catch(console.error)),
+      uploadedPhotos.map(({ publicId }) =>
+        deleteFromCloudinary(publicId).catch(console.error),
+      ),
     );
     next(error);
   }

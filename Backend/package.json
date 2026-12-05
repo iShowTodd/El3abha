@@ -18,7 +18,10 @@
     "migrate": "prisma contract emit && prisma migration plan && prisma db migrate && prisma db sign",
     "db:update": "prisma contract emit && prisma db update && prisma db sign",
     "make-admin": "node scripts/make-admin.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node prisma/seed.js"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
   },
   "repository": {
     "type": "git",

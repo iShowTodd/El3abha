@@ -672,7 +672,7 @@ exports.addPhotos = async (req, res) => {
     const result = await uploadToCloudinary(file.buffer, "venues");
     const photo = await VenuePhoto.create({
       venueId: venue.id,
-      imageUrl: getOptimizedImageUrl(result.public_id),
+      imageUrl: result.secure_url,
       publicId: result.public_id,
     });
     photos.push({ id: photo.id, imageUrl: photo.imageUrl });

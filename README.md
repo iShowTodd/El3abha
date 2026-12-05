@@ -38,6 +38,53 @@ Sign up creates only player and owner accounts. To make an admin, sign up normal
 npm run make-admin -- you@example.com
 ```
 
+### Seed data
+
+Development role-check users are created with:
+
+```bash
+docker compose exec backend npm run seed
+```
+
+| Role   | Email                 | Dev password |
+| ------ | --------------------- | ------------ |
+| ADMIN  | `admin@el3abha.test`  | `Test@12345` |
+| OWNER  | `owner@el3abha.test`  | `Test@12345` |
+| PLAYER | `player@el3abha.test` | `Test@12345` |
+
+These accounts are **dev-only**; the seed script refuses to run when `NODE_ENV=production`.
+
+## Image uploads (Cloudinary)
+
+The backend uses the standard `cloudinary` SDK configured via `CLOUDINARY_URL`.
+
+| Endpoint                             | Field(s)             | Allowed types     | Max size |
+| ------------------------------------ | -------------------- | ----------------- | -------- |
+| `POST /api/v1/users/profile/picture` | `profilePicture`     | JPG, JPEG, PNG, WebP | 5 MB  |
+| `POST /api/v1/venues`                | `images` / `image`   | JPG, JPEG, PNG, WebP | 5 MB  |
+| `POST /api/v1/owners/venues`         | `images` / `image`   | JPG, JPEG, PNG, WebP | 5 MB  |
+| `POST /api/v1/owners/venues/:id/photos` | `images`          | JPG, JPEG, PNG, WebP | 5 MB  |
+| `POST /api/v1/bookings`              | `receipt`            | JPG, PNG, PDF     | 10 MB    |
+
+For local development without a Cloudinary account, start the fake Cloudinary container:
+
+```bash
+docker compose up -d --build cloudinary-mock
+```
+
+Set `CLOUDINARY_URL` to:
+
+- Backend running on your machine:
+  `cloudinary://mock_key:mock_secret@mock-cloud?upload_prefix=http://localhost:4000`
+- Backend running inside Docker Compose (already set in `docker-compose.yml`):
+  `cloudinary://mock_key:mock_secret@mock-cloud?upload_prefix=http://cloudinary-mock:4000`
+
+Uploaded file URLs returned by the mock look like `http://localhost:4000/files/<folder>/<file>.<ext>`.
+
+To switch to real Cloudinary later, replace `CLOUDINARY_URL` in `.env` (and remove the override in `docker-compose.yml`) with the `CLOUDINARY_URL` from your Cloudinary dashboard — no code changes are needed.
+
+**Limits of the fake:** dev-only, no CDN, and no URL-based image transformations.
+
 ## How payments work
 
 Players pay a 20% deposit to the stadium's InstaPay address and upload the receipt when they book. The owner checks the receipt in **Bookings**, then accepts or rejects the booking. The rest is paid in cash at the venue. **Earnings** lists every InstaPay receipt. There are no card payments or payouts.

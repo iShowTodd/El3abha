@@ -84,6 +84,7 @@ exports.uploadProfilePicture = async (req, res, next) => {
   }
 
   let publicId;
+  let imageUrl;
 
   try {
     const result = await uploadToCloudinary(
@@ -91,6 +92,7 @@ exports.uploadProfilePicture = async (req, res, next) => {
       "profile_pictures",
     );
     publicId = result.public_id;
+    imageUrl = result.secure_url;
   } catch {
     return next(new AppError("Failed to upload profile picture", 500));
   }
@@ -100,7 +102,7 @@ exports.uploadProfilePicture = async (req, res, next) => {
     updatedUser = await User.whereUnique({ id: req.user.id })
       .select(...PUBLIC_USER_FIELDS)
       .update({
-        profilePicture: getOptimizedImageUrl(publicId), // the link the app shows
+        profilePicture: imageUrl, // the link the app shows
         profilePicturePublicId: publicId, // the id Cloudinary needs to delete it later
       });
   } catch (error) {
